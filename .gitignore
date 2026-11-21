@@ -1,0 +1,10 @@
+node_modules/
+dist/
+target/
+logs/
+*.log
+.env
+coverage/
+.npm/
+.vscode/
+.idea/

@@ -1,0 +1,26 @@
+{
+  "name": "meditrack-consistencia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MediTrack: atención y prescripción con transacciones ACID, SOLID y patrones Proxy, Observer, Adapter y Circuit Breaker",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "dev": "tsx watch src/server.ts",
+    "test:acid": "node scripts/acid-test.mjs",
+    "test:concurrency": "node scripts/concurrency-test.mjs",
+    "test:circuit": "node scripts/circuit-breaker-test.mjs"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.5",
+    "@types/pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

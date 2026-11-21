@@ -1,0 +1,60 @@
+name: meditrack
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: meditrack-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Defina POSTGRES_DB en .env}
+      TZ: America/Guayaquil
+      PGTZ: America/Guayaquil
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data           # volumen persistente (Durabilidad)
+      - ./database:/docker-entrypoint-initdb.d:ro  # esquema + datos iniciales (solo en el primer arranque)
+      - ./backup:/backup                           # carpeta compartida para pg_dump / pg_restore
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  external-service:
+    build: ./external-service
+    container_name: meditrack-farmared
+    environment:
+      PORT: 4000
+      INITIAL_MODE: up
+    ports:
+      - "${EXTERNAL_HOST_PORT:-4000}:4000"
+
+  app:
+    build: ./app
+    container_name: meditrack-app
+    environment:
+      PORT: 3000
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      PGTZ: America/Guayaquil
+      EXTERNAL_SERVICE_URL: http://external-service:4000
+      EXTERNAL_TIMEOUT_MS: ${EXTERNAL_TIMEOUT_MS:-2000}
+      PHARMACY_PROVIDER: ${PHARMACY_PROVIDER:-farmared}
+      CB_FAILURE_THRESHOLD: ${CB_FAILURE_THRESHOLD:-3}
+      CB_OPEN_TIMEOUT_MS: ${CB_OPEN_TIMEOUT_MS:-15000}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      external-service:
+        condition: service_started
+
+volumes:
+  pgdata:
+    name: meditrack_pgdata
