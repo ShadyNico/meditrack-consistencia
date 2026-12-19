@@ -1,4 +1,4 @@
-// Tipos del dominio MediTrack (sin dependencias de infraestructura).
+// MediTrack domain types (no infrastructure dependencies).
 
 export type Gender = 'M' | 'F' | 'O';
 export type AppointmentStatus = 'scheduled' | 'completed' | 'cancelled';
@@ -55,7 +55,7 @@ export interface AppointmentInput {
   reason: string | null;
 }
 
-/** Cita bloqueada (SELECT ... FOR UPDATE) con los datos necesarios para atenderla. */
+/** Locked appointment (SELECT ... FOR UPDATE) with the data needed to attend it. */
 export interface AppointmentForCare {
   appointmentId: number;
   status: AppointmentStatus;

@@ -3,19 +3,19 @@ import { ExternalServiceError } from '../../domain/errors';
 import type { FarmaRedApiClient } from './FarmaRedApiClient';
 
 /**
- * PATRÓN ADAPTER.
+ * ADAPTER PATTERN.
  *
- *   Aplicación → PharmacyGateway.sendPrescription(rx)
+ *   Application → PharmacyGateway.sendPrescription(rx)
  *                        │
- *                FarmaRedPharmacyAdapter   (traduce)
+ *                FarmaRedPharmacyAdapter   (translates)
  *                        │
  *   FarmaRedApiClient.registrarOrdenDespacho(codigo, documento, lineas, epoch)
  *
- * Transformaciones:
+ * Transformations:
  *   prescriptionId 12          → codigo_receta "RX-000012"
  *   patientId 3                → documento_paciente "PAC-0003"
  *   items[]                    → lineas[] { codigo_producto "MED-007", unidades, indicacion }
- *   issuedAt (Date)            → emitida_epoch (segundos)
+ *   issuedAt (Date)            → emitida_epoch (seconds)
  *   { estado, numero_guia, fecha_proceso } → DispatchReceipt { provider, reference, acceptedAt ISO }
  */
 export class FarmaRedPharmacyAdapter implements PharmacyGateway {
@@ -33,11 +33,11 @@ export class FarmaRedPharmacyAdapter implements PharmacyGateway {
     }));
     const epoch = Math.floor(rx.issuedAt.getTime() / 1000);
 
-    console.log(`[ADAPTER] sendPrescription(#${rx.prescriptionId}) → registrarOrdenDespacho("${codigoReceta}", "${documento}", ${lineas.length} líneas, ${epoch})`);
+    console.log(`[ADAPTER] sendPrescription(#${rx.prescriptionId}) → registrarOrdenDespacho("${codigoReceta}", "${documento}", ${lineas.length} lines, ${epoch})`);
     const respuesta = await this.client.registrarOrdenDespacho(codigoReceta, documento, lineas, epoch);
 
     if (respuesta.estado !== 'ACEPTADA') {
-      throw new ExternalServiceError(`FarmaRed rechazó la receta: ${respuesta.mensaje ?? 'sin detalle'}`);
+      throw new ExternalServiceError(`FarmaRed rejected the prescription: ${respuesta.mensaje ?? 'no detail'}`);
     }
     return {
       provider: this.providerName,

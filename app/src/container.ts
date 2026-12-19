@@ -33,13 +33,13 @@ import { PharmacyDispatchService } from './services/PharmacyDispatchService';
 import { AppointmentValidator, CareCommandValidator, PatientValidator } from './services/validation';
 
 /**
- * RAÍZ DE COMPOSICIÓN (Inversión de Dependencias).
- * Es el ÚNICO lugar que conoce las clases concretas. Todo lo demás
- * depende de contratos. Cambiar PostgreSQL, el proveedor de farmacia o
- * los canales de notificación se hace aquí, sin tocar la lógica de negocio.
+ * COMPOSITION ROOT (Dependency Inversion).
+ * The ONLY place that knows the concrete classes. Everything else
+ * depends on contracts. Replacing PostgreSQL, the pharmacy provider or
+ * the notification channels is done here, without touching business logic.
  */
 export function buildContainer(pool: pg.Pool) {
-  // Repositorios (detalles concretos de PostgreSQL)
+  // Repositories (concrete PostgreSQL details)
   const patients = new PgPatientRepository();
   const doctors = new PgDoctorRepository();
   const appointments = new PgAppointmentRepository();
@@ -49,7 +49,7 @@ export function buildContainer(pool: pg.Pool) {
   const users = new PgUserDirectory(pool);
   const txRunner = new PgTransactionRunner(pool, 'READ COMMITTED');
 
-  // Integración externa: Adapter + Circuit Breaker
+  // External integration: Adapter + Circuit Breaker
   const breaker = new CircuitBreaker('farmared', config.circuitBreaker.failureThreshold, config.circuitBreaker.openTimeoutMs);
   const provider: PharmacyGateway =
     config.pharmacy.provider === 'local'
@@ -68,7 +68,7 @@ export function buildContainer(pool: pg.Pool) {
   bus.subscribe(activity);
   bus.subscribe(new PharmacyDispatchObserver(dispatcher));
 
-  // Servicio real + Proxy
+  // Real service + Proxy
   const careValidator = new CareCommandValidator();
   const realCare = new ClinicalCareService(txRunner, appointments, prescriptions, medicines, medicines, bus, careValidator);
   const care: CareOperations = new ClinicalCareServiceProxy(realCare, users, audit);

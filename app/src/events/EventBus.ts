@@ -7,20 +7,20 @@ import type {
 } from '../contracts/events';
 
 /**
- * PATRÓN OBSERVER — Sujeto.
- * Mantiene la lista de observadores y les notifica cada evento.
- * Un observador que falla no afecta a los demás ni a la transacción
- * (que ya hizo COMMIT antes de publicar).
+ * OBSERVER PATTERN — Subject.
+ * Keeps the list of observers and notifies them of each event.
+ * A failing observer affects neither the others nor the transaction
+ * (which already committed before publishing).
  *
- * Abierto/Cerrado: agregar una nueva reacción = registrar un nuevo
- * observador en container.ts; ClinicalCareService no se modifica.
+ * Open/Closed: adding a new reaction = registering a new
+ * observer in container.ts; ClinicalCareService does not change.
  */
 export class EventBus implements EventPublisher, EventSubscriptions {
   private readonly registered: EventObserver[] = [];
 
   subscribe(observer: EventObserver): void {
     this.registered.push(observer);
-    console.log(`[OBSERVER] suscrito: ${observer.name}`);
+    console.log(`[OBSERVER] subscribed: ${observer.name}`);
   }
 
   observers(): string[] {
@@ -29,7 +29,7 @@ export class EventBus implements EventPublisher, EventSubscriptions {
 
   async publish(event: DomainEvent): Promise<ObserverReaction[]> {
     const targets = this.registered.filter((o) => o.interestedIn(event.type));
-    console.log(`[OBSERVER] evento ${event.type} → notificando a ${targets.length} observadores`);
+    console.log(`[OBSERVER] event ${event.type} → notifying ${targets.length} observers`);
 
     const settled = await Promise.allSettled(targets.map((o) => o.update(event)));
     return settled.map((r, i) => {

@@ -1,6 +1,6 @@
-// Segregación de interfaces (ISP): cada consumidor depende solo de las
-// operaciones que necesita. Las implementaciones PostgreSQL pueden
-// implementar varios contratos a la vez.
+// Interface segregation (ISP): each consumer depends only on the
+// operations it needs. The PostgreSQL implementations may
+// implement several contracts at once.
 
 import type { Queryable } from './database';
 import type {
@@ -16,7 +16,7 @@ import type {
   UserIdentity,
 } from '../domain/types';
 
-// ---------- Pacientes ----------
+// ---------- Patients ----------
 export interface PatientReader {
   findAll(db: Queryable, opts: { includeInactive: boolean }): Promise<Patient[]>;
   findById(db: Queryable, id: number): Promise<Patient | null>;
@@ -28,13 +28,13 @@ export interface PatientWriter {
   setActive(db: Queryable, id: number, active: boolean): Promise<Patient | null>;
 }
 
-// ---------- Médicos ----------
+// ---------- Doctors ----------
 export interface DoctorReader {
   findAll(db: Queryable): Promise<Doctor[]>;
   findById(db: Queryable, id: number): Promise<Doctor | null>;
 }
 
-// ---------- Citas ----------
+// ---------- Appointments ----------
 export interface AppointmentReader {
   findAll(db: Queryable, filter: { status?: string }): Promise<Appointment[]>;
   findById(db: Queryable, id: number): Promise<Appointment | null>;
@@ -45,25 +45,25 @@ export interface AppointmentWriter {
   cancel(db: Queryable, id: number): Promise<boolean>;
 }
 
-/** Operaciones usadas exclusivamente por la transacción de atención. */
+/** Operations used only by the care transaction. */
 export interface AppointmentCareLock {
   lockForCare(db: Queryable, id: number): Promise<AppointmentForCare | null>;
   markCompleted(db: Queryable, id: number): Promise<void>;
 }
 
-// ---------- Medicamentos ----------
+// ---------- Medicines ----------
 export interface MedicineCatalog {
   findAll(db: Queryable): Promise<Medicine[]>;
   findById(db: Queryable, id: number): Promise<Medicine | null>;
 }
 
 export interface MedicineStock {
-  /** Descuenta stock solo si alcanza. Devuelve null si no hay suficiente. */
+  /** Decrements stock only if there is enough. Returns null otherwise. */
   decrementStock(db: Queryable, medicineId: number, quantity: number): Promise<Medicine | null>;
   setStock(db: Queryable, medicineId: number, stock: number): Promise<Medicine | null>;
 }
 
-// ---------- Recetas ----------
+// ---------- Prescriptions ----------
 export interface PrescriptionWriter {
   create(
     db: Queryable,
@@ -82,7 +82,7 @@ export interface PrescriptionDispatchTracker {
   markDispatched(db: Queryable, prescriptionId: number, reference: string): Promise<void>;
 }
 
-// ---------- Auditoría y usuarios ----------
+// ---------- Audit and users ----------
 export interface AuditEntry {
   eventType: string;
   username: string | null;

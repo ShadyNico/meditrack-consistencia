@@ -2,7 +2,7 @@
   "name": "meditrack-consistencia",
   "version": "1.0.0",
   "private": true,
-  "description": "MediTrack: atención y prescripción con transacciones ACID, SOLID y patrones Proxy, Observer, Adapter y Circuit Breaker",
+  "description": "MediTrack: care and prescription with ACID transactions, SOLID, design patterns and token-based authentication (Google, GitHub, Auth0, JWT)",
   "main": "dist/server.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -10,14 +10,20 @@
     "dev": "tsx watch src/server.ts",
     "test:acid": "node scripts/acid-test.mjs",
     "test:concurrency": "node scripts/concurrency-test.mjs",
-    "test:circuit": "node scripts/circuit-breaker-test.mjs"
+    "test:circuit": "node scripts/circuit-breaker-test.mjs",
+    "test:auth": "node scripts/auth-test.mjs"
   },
   "dependencies": {
+    "connect-pg-simple": "^10.0.0",
     "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "jose": "^6.3.1",
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@types/connect-pg-simple": "^7.0.3",
     "@types/express": "^5.0.6",
+    "@types/express-session": "^1.19.0",
     "@types/node": "^22.20.5",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",

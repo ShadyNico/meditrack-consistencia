@@ -20,17 +20,17 @@ export class AppointmentService {
   async create(body: Record<string, unknown>): Promise<Appointment> {
     const input = this.validator.validate(body);
     const patient = await this.patients.findById(this.db, input.patientId);
-    if (!patient) throw new NotFoundError(`Paciente #${input.patientId} no existe`);
-    if (!patient.isActive) throw new BusinessRuleError(`El paciente "${patient.fullName}" está inactivo`);
+    if (!patient) throw new NotFoundError(`Patient #${input.patientId} does not exist`);
+    if (!patient.isActive) throw new BusinessRuleError(`Patient "${patient.fullName}" is inactive`);
     const doctor = await this.doctors.findById(this.db, input.doctorId);
-    if (!doctor) throw new NotFoundError(`Médico #${input.doctorId} no existe`);
-    if (!doctor.isActive) throw new BusinessRuleError(`El médico "${doctor.fullName}" está inactivo`);
-    // El horario duplicado lo rechaza la restricción UNIQUE uq_doctor_slot.
+    if (!doctor) throw new NotFoundError(`Doctor #${input.doctorId} does not exist`);
+    if (!doctor.isActive) throw new BusinessRuleError(`Doctor "${doctor.fullName}" is inactive`);
+    // Duplicate slots are rejected by the UNIQUE constraint uq_doctor_slot.
     return this.appointments.create(this.db, input);
   }
 
   async cancel(id: number): Promise<void> {
     const ok = await this.appointments.cancel(this.db, id);
-    if (!ok) throw new BusinessRuleError(`La cita #${id} no existe o ya no está programada`);
+    if (!ok) throw new BusinessRuleError(`Appointment #${id} does not exist or is no longer scheduled`);
   }
 }

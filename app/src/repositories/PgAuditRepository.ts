@@ -2,9 +2,9 @@ import type { Queryable } from '../contracts/database';
 import type { AuditEntry, AuditReader, AuditWriter } from '../contracts/repositories';
 
 /**
- * La auditoría se escribe con su propia conexión (autocommit), FUERA de la
- * transacción de negocio: así un intento fallido queda registrado aunque la
- * transacción de negocio haga ROLLBACK.
+ * Audit entries use their own connection (autocommit), OUTSIDE the business
+ * transaction: a failed attempt is therefore recorded even if the
+ * business transaction rolls back.
  */
 export class PgAuditRepository implements AuditWriter, AuditReader {
   constructor(private readonly db: Queryable) {}

@@ -3,8 +3,8 @@ import { PRESCRIPTION_REGISTERED } from '../../contracts/events';
 import type { NotificationChannel } from '../../contracts/notifications';
 
 /**
- * Observador 2: notifica al paciente por TODOS los canales configurados.
- * Recibe una lista de NotificationChannel: cualquier implementación sirve (LSP).
+ * Observer 2: notifies the patient through ALL configured channels.
+ * Receives a list of NotificationChannel: any implementation works (LSP).
  */
 export class NotificationObserver implements EventObserver {
   readonly name = 'NotificationObserver';
@@ -19,11 +19,11 @@ export class NotificationObserver implements EventObserver {
     const p = event.payload as PrescriptionRegisteredPayload;
     const meds = p.items.map((i) => `${i.medicineName} (${i.quantity} u., ${i.dosage})`).join(', ');
     const notification = {
-      to: p.patient.email ?? `paciente-${p.patient.id}`,
-      subject: `Su receta #${p.prescriptionId} está lista`,
-      body: `Hola ${p.patient.name}, ${p.doctor.name} registró su atención. Diagnóstico: ${p.diagnosis}. Medicamentos: ${meds}.`,
+      to: p.patient.email ?? `patient-${p.patient.id}`,
+      subject: `Your prescription #${p.prescriptionId} is ready`,
+      body: `Hello ${p.patient.name}, ${p.doctor.name} registered your visit. Diagnosis: ${p.diagnosis}. Medicines: ${meds}.`,
     };
     for (const channel of this.channels) await channel.send(notification);
-    return `Paciente notificado por: ${this.channels.map((c) => c.channelName).join(', ')}`;
+    return `Patient notified by: ${this.channels.map((c) => c.channelName).join(', ')}`;
   }
 }

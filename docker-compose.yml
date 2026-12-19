@@ -5,17 +5,17 @@ services:
     image: postgres:17-alpine
     container_name: meditrack-postgres
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER en .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en .env}
-      POSTGRES_DB: ${POSTGRES_DB:?Defina POSTGRES_DB en .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
       TZ: America/Guayaquil
       PGTZ: America/Guayaquil
     ports:
       - "${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data           # volumen persistente (Durabilidad)
-      - ./database:/docker-entrypoint-initdb.d:ro  # esquema + datos iniciales (solo en el primer arranque)
-      - ./backup:/backup                           # carpeta compartida para pg_dump / pg_restore
+      - pgdata:/var/lib/postgresql/data           # persistent volume (Durability)
+      - ./database:/docker-entrypoint-initdb.d:ro  # schema + initial data (first start only)
+      - ./backup:/backup                           # shared folder for pg_dump / pg_restore
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -47,6 +47,28 @@ services:
       PHARMACY_PROVIDER: ${PHARMACY_PROVIDER:-farmared}
       CB_FAILURE_THRESHOLD: ${CB_FAILURE_THRESHOLD:-3}
       CB_OPEN_TIMEOUT_MS: ${CB_OPEN_TIMEOUT_MS:-15000}
+      # Authentication (values come from .env; see .env.example)
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (random, 32+ characters)}
+      SESSION_MAX_AGE_MINUTES: ${SESSION_MAX_AGE_MINUTES:-120}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (random, 32+ characters)}
+      JWT_ISSUER: ${JWT_ISSUER:-http://localhost:3000}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-meditrack-api}
+      JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-900}
+      JWT_CLOCK_TOLERANCE_SECONDS: ${JWT_CLOCK_TOLERANCE_SECONDS:-5}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      AUTH0_DOMAIN: ${AUTH0_DOMAIN:-}
+      AUTH0_CLIENT_ID: ${AUTH0_CLIENT_ID:-}
+      AUTH0_CLIENT_SECRET: ${AUTH0_CLIENT_SECRET:-}
+      AUTH0_AUDIENCE: ${AUTH0_AUDIENCE:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      DOCTOR_EMAILS: ${DOCTOR_EMAILS:-}
+      RECEPTIONIST_EMAILS: ${RECEPTIONIST_EMAILS:-}
+      ALLOW_DEMO_LOGIN: ${ALLOW_DEMO_LOGIN:-false}
     ports:
       - "${APP_PORT:-3000}:3000"
     depends_on:

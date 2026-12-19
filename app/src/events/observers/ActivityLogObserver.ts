@@ -2,14 +2,14 @@ import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { DomainEvent, EventObserver, PrescriptionRegisteredPayload } from '../../contracts/events';
 
-/** Observador 3: registro de actividad en un archivo JSON Lines. */
+/** Observer 3: activity log in a JSON Lines file. */
 export class ActivityLogObserver implements EventObserver {
   readonly name = 'ActivityLogObserver';
 
   constructor(private readonly filePath: string) {}
 
   interestedIn(): boolean {
-    return true; // registra todos los eventos
+    return true; // records every event
   }
 
   async update(event: DomainEvent): Promise<string> {
@@ -23,7 +23,7 @@ export class ActivityLogObserver implements EventObserver {
     });
     await mkdir(dirname(this.filePath), { recursive: true });
     await appendFile(this.filePath, line + '\n', 'utf8');
-    return `Actividad escrita en ${this.filePath}`;
+    return `Activity written to ${this.filePath}`;
   }
 
   async tail(lines = 30): Promise<unknown[]> {

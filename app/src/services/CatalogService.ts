@@ -2,7 +2,7 @@ import type { Queryable } from '../contracts/database';
 import type { DoctorReader, MedicineCatalog, MedicineStock, PrescriptionReader } from '../contracts/repositories';
 import { NotFoundError, ValidationError } from '../domain/errors';
 
-/** Consultas de apoyo: médicos, medicamentos y recetas. */
+/** Supporting queries: doctors, medicines and prescriptions. */
 export class CatalogService {
   constructor(
     private readonly db: Queryable,
@@ -20,9 +20,9 @@ export class CatalogService {
   }
 
   async setStock(medicineId: number, stock: number) {
-    if (!Number.isInteger(stock) || stock < 0) throw new ValidationError('El stock debe ser un entero >= 0');
+    if (!Number.isInteger(stock) || stock < 0) throw new ValidationError('Stock must be an integer >= 0');
     const m = await this.medicines.setStock(this.db, medicineId, stock);
-    if (!m) throw new NotFoundError(`Medicamento #${medicineId} no existe`);
+    if (!m) throw new NotFoundError(`Medicine #${medicineId} does not exist`);
     return m;
   }
 
@@ -32,7 +32,7 @@ export class CatalogService {
 
   async getPrescription(id: number) {
     const p = await this.prescriptions.findById(this.db, id);
-    if (!p) throw new NotFoundError(`Receta #${id} no existe`);
+    if (!p) throw new NotFoundError(`Prescription #${id} does not exist`);
     return p;
   }
 }

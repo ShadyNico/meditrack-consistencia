@@ -1,4 +1,4 @@
-// Validadores: responsabilidad única de comprobar datos de entrada.
+// Validators: single responsibility of checking input data.
 import { ValidationError } from '../domain/errors';
 import type { AppointmentInput, Gender, PatientInput, PrescriptionItemInput } from '../domain/types';
 import type { CareCommand } from '../contracts/care';
@@ -12,7 +12,7 @@ const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !=
 
 export function parseId(raw: unknown, label = 'id'): number {
   const n = Number(raw);
-  if (!Number.isInteger(n) || n <= 0) throw new ValidationError(`${label} inválido: ${String(raw)}`);
+  if (!Number.isInteger(n) || n <= 0) throw new ValidationError(`Invalid ${label}: ${String(raw)}`);
   return n;
 }
 
@@ -25,14 +25,14 @@ export class PatientValidator {
     const email = str(body.email);
     const bloodGroup = str(body.bloodGroup);
 
-    if (!fullName) errors.push('El nombre completo es obligatorio');
-    if (!dateOfBirth || !DATE_RE.test(dateOfBirth)) errors.push('La fecha de nacimiento debe tener formato YYYY-MM-DD');
-    else if (new Date(dateOfBirth) > new Date()) errors.push('La fecha de nacimiento no puede ser futura');
-    if (gender && !GENDERS.includes(gender)) errors.push('Género inválido (M, F u O)');
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('Correo electrónico inválido');
-    if (bloodGroup && !BLOOD_GROUPS.includes(bloodGroup)) errors.push('Grupo sanguíneo inválido');
+    if (!fullName) errors.push('The full name is required');
+    if (!dateOfBirth || !DATE_RE.test(dateOfBirth)) errors.push('The date of birth must use the YYYY-MM-DD format');
+    else if (new Date(dateOfBirth) > new Date()) errors.push('The date of birth cannot be in the future');
+    if (gender && !GENDERS.includes(gender)) errors.push('Invalid gender (M, F or O)');
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('Invalid e-mail address');
+    if (bloodGroup && !BLOOD_GROUPS.includes(bloodGroup)) errors.push('Invalid blood group');
 
-    if (errors.length) throw new ValidationError('Datos del paciente inválidos', errors);
+    if (errors.length) throw new ValidationError('Invalid patient data', errors);
     return { fullName: fullName!, dateOfBirth: dateOfBirth!, gender, email, bloodGroup };
   }
 }
@@ -42,9 +42,9 @@ export class AppointmentValidator {
     const errors: string[] = [];
     const appointmentDate = str(body.appointmentDate);
     const appointmentTime = str(body.appointmentTime);
-    if (!appointmentDate || !DATE_RE.test(appointmentDate)) errors.push('Fecha inválida (YYYY-MM-DD)');
-    if (!appointmentTime || !TIME_RE.test(appointmentTime)) errors.push('Hora inválida (HH:MM)');
-    if (errors.length) throw new ValidationError('Datos de la cita inválidos', errors);
+    if (!appointmentDate || !DATE_RE.test(appointmentDate)) errors.push('Invalid date (YYYY-MM-DD)');
+    if (!appointmentTime || !TIME_RE.test(appointmentTime)) errors.push('Invalid time (HH:MM)');
+    if (errors.length) throw new ValidationError('Invalid appointment data', errors);
     return {
       patientId: parseId(body.patientId, 'patientId'),
       doctorId: parseId(body.doctorId, 'doctorId'),
@@ -56,7 +56,7 @@ export class AppointmentValidator {
 }
 
 export class CareCommandValidator {
-  /** Convierte el cuerpo HTTP en un comando validado. */
+  /** Turns the HTTP body into a validated command. */
   parse(body: Record<string, unknown>): CareCommand {
     const rawItems = Array.isArray(body.items) ? body.items : [];
     const cmd: CareCommand = {
@@ -79,22 +79,22 @@ export class CareCommandValidator {
 
   validate(cmd: CareCommand): void {
     const errors: string[] = [];
-    if (!Number.isInteger(cmd.appointmentId) || cmd.appointmentId <= 0) errors.push('Debe seleccionar una cita válida');
-    if (!cmd.diagnosis) errors.push('El diagnóstico es obligatorio');
-    if (!cmd.items.length) errors.push('La receta debe incluir al menos un medicamento');
+    if (!Number.isInteger(cmd.appointmentId) || cmd.appointmentId <= 0) errors.push('Select a valid appointment');
+    if (!cmd.diagnosis) errors.push('The diagnosis is required');
+    if (!cmd.items.length) errors.push('The prescription must include at least one medicine');
     const seen = new Set<number>();
     cmd.items.forEach((item: PrescriptionItemInput, idx: number) => {
       const n = idx + 1;
-      if (!Number.isInteger(item.medicineId)) errors.push(`Ítem ${n}: medicamento inválido`);
-      if (seen.has(item.medicineId)) errors.push(`Ítem ${n}: medicamento repetido`);
+      if (!Number.isInteger(item.medicineId)) errors.push(`Item ${n}: invalid medicine`);
+      if (seen.has(item.medicineId)) errors.push(`Item ${n}: repeated medicine`);
       seen.add(item.medicineId);
-      if (!Number.isInteger(item.quantity) || item.quantity <= 0) errors.push(`Ítem ${n}: la cantidad debe ser un entero mayor que cero`);
-      if (!item.dosage) errors.push(`Ítem ${n}: la dosis es obligatoria`);
-      if (!Number.isInteger(item.frequencyPerDay) || item.frequencyPerDay <= 0) errors.push(`Ítem ${n}: frecuencia inválida`);
-      if (!Number.isInteger(item.durationDays) || item.durationDays <= 0) errors.push(`Ítem ${n}: duración inválida`);
+      if (!Number.isInteger(item.quantity) || item.quantity <= 0) errors.push(`Item ${n}: the quantity must be an integer greater than zero`);
+      if (!item.dosage) errors.push(`Item ${n}: the dosage is required`);
+      if (!Number.isInteger(item.frequencyPerDay) || item.frequencyPerDay <= 0) errors.push(`Item ${n}: invalid frequency`);
+      if (!Number.isInteger(item.durationDays) || item.durationDays <= 0) errors.push(`Item ${n}: invalid duration`);
     });
     const hold = cmd.holdMs ?? 0;
-    if (!Number.isFinite(hold) || hold < 0 || hold > 15000) errors.push('holdMs debe estar entre 0 y 15000');
-    if (errors.length) throw new ValidationError('La solicitud de atención es inválida', errors);
+    if (!Number.isFinite(hold) || hold < 0 || hold > 15000) errors.push('holdMs must be between 0 and 15000');
+    if (errors.length) throw new ValidationError('The care request is invalid', errors);
   }
 }

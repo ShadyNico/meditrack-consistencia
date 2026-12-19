@@ -13,8 +13,8 @@ export interface ConsistencyReport {
 }
 
 /**
- * Verifica las reglas que la base debe cumplir SIEMPRE (antes y después de
- * cada transacción). Un estado válido tiene 0 violaciones en todas.
+ * Checks the rules the database must ALWAYS satisfy (before and after
+ * every transaction). A valid state has 0 violations in all of them.
  */
 export class ConsistencyChecker {
   constructor(private readonly db: Queryable) {}
@@ -42,13 +42,13 @@ export class ConsistencyChecker {
     `);
     const r = rows[0];
     const invariants: InvariantResult[] = [
-      { rule: 'Ningún medicamento con stock negativo', violations: r.negative_stock },
-      { rule: 'Toda cantidad recetada es mayor que cero', violations: r.non_positive_quantity },
-      { rule: 'Toda cita completada tiene su receta', violations: r.completed_without_rx },
-      { rule: 'Toda receta pertenece a una cita completada', violations: r.rx_on_open_appointment },
-      { rule: 'Toda receta tiene al menos un medicamento', violations: r.rx_without_items },
-      { rule: 'Todo detalle referencia un medicamento existente (FK)', violations: r.orphan_items },
-      { rule: 'Ningún médico con dos citas en el mismo horario', violations: r.double_booked_slots },
+      { rule: 'No medicine has negative stock', violations: r.negative_stock },
+      { rule: 'Every prescribed quantity is greater than zero', violations: r.non_positive_quantity },
+      { rule: 'Every completed appointment has its prescription', violations: r.completed_without_rx },
+      { rule: 'Every prescription belongs to a completed appointment', violations: r.rx_on_open_appointment },
+      { rule: 'Every prescription has at least one medicine', violations: r.rx_without_items },
+      { rule: 'Every item references an existing medicine (FK)', violations: r.orphan_items },
+      { rule: 'No doctor has two appointments in the same slot', violations: r.double_booked_slots },
     ];
     return {
       checkedAt: new Date().toISOString(),

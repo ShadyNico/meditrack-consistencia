@@ -3,9 +3,9 @@ import { PRESCRIPTION_REGISTERED } from '../../contracts/events';
 import type { PharmacyDispatchService } from '../../services/PharmacyDispatchService';
 
 /**
- * Observador 4: envía la receta a la farmacia externa
- * (a través de Circuit Breaker → Adapter → servicio externo).
- * Si falla, la receta ya está confirmada en BD y queda PENDIENTE de envío.
+ * Observer 4: sends the prescription to the external pharmacy
+ * (through Circuit Breaker → Adapter → external service).
+ * If it fails, the prescription is already committed and stays PENDIENTE (pending).
  */
 export class PharmacyDispatchObserver implements EventObserver {
   readonly name = 'PharmacyDispatchObserver';
@@ -19,6 +19,6 @@ export class PharmacyDispatchObserver implements EventObserver {
   async update(event: DomainEvent): Promise<string> {
     const p = event.payload as PrescriptionRegisteredPayload;
     const receipt = await this.dispatcher.dispatch(p.prescriptionId);
-    return `Receta #${p.prescriptionId} enviada a ${receipt.provider} (guía ${receipt.reference})`;
+    return `Prescription #${p.prescriptionId} sent to ${receipt.provider} (tracking ${receipt.reference})`;
   }
 }

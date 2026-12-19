@@ -4,16 +4,16 @@ import type { TraceStep, TransactionRunner, TxContext } from '../../contracts/da
 let sequence = 0;
 
 /**
- * Ejecuta un bloque de trabajo dentro de una transacción REAL de PostgreSQL
- * usando una conexión dedicada del pool:
+ * Runs a block of work inside a REAL PostgreSQL transaction
+ * using a dedicated connection from the pool:
  *
  *   BEGIN ISOLATION LEVEL READ COMMITTED
- *     ... trabajo ...
- *   COMMIT            (si todo salió bien)
- *   ROLLBACK          (si cualquier paso lanzó un error)
+ *     ... work ...
+ *   COMMIT            (if everything succeeded)
+ *   ROLLBACK          (if any step threw an error)
  *
- * Cada paso queda registrado en una traza que se devuelve al cliente
- * y se imprime en consola, como evidencia de COMMIT / ROLLBACK.
+ * Every step is recorded in a trace that is returned to the client
+ * and printed to the console, as evidence of COMMIT / ROLLBACK.
  */
 export class PgTransactionRunner implements TransactionRunner {
   constructor(
@@ -35,21 +35,21 @@ export class PgTransactionRunner implements TransactionRunner {
       const { rows } = await client.query<{ xid: string; pid: number }>(
         'SELECT txid_current()::text AS xid, pg_backend_pid() AS pid',
       );
-      log(`BEGIN "${label}" (aislamiento ${this.isolationLevel}, xid ${rows[0].xid}, conexión pid ${rows[0].pid})`);
+      log(`BEGIN "${label}" (isolation ${this.isolationLevel}, xid ${rows[0].xid}, connection pid ${rows[0].pid})`);
 
       const result = await work({ db: client, id, log });
 
       await client.query('COMMIT');
-      log('COMMIT ✔ todos los cambios fueron confirmados de forma permanente');
+      log('COMMIT ✔ all changes were permanently committed');
       return { result, trace };
     } catch (err) {
       try {
         await client.query('ROLLBACK');
-        log(`ROLLBACK ✖ se revirtieron TODOS los cambios de la transacción. Causa: ${(err as Error).message}`);
+        log(`ROLLBACK ✖ ALL changes of the transaction were reverted. Cause: ${(err as Error).message}`);
       } catch (rollbackErr) {
-        log(`ROLLBACK falló: ${(rollbackErr as Error).message}`);
+        log(`ROLLBACK failed: ${(rollbackErr as Error).message}`);
       }
-      // Se adjunta la traza al error para mostrarla como evidencia.
+      // The trace is attached to the error so it can be shown as evidence.
       if (err && typeof err === 'object') (err as { trace?: TraceStep[] }).trace = trace;
       throw err;
     } finally {

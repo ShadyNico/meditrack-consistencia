@@ -1,15 +1,15 @@
 import { ExternalServiceError } from '../../domain/errors';
 
 // ---------------------------------------------------------------------
-// "SDK" del proveedor externo FarmaRed (ADAPTADO / adaptee).
-// Su interfaz es DIFERENTE a la que usa la aplicación:
+// "SDK" of the external provider FarmaRed (ADAPTEE).
+// Its interface is DIFFERENT from the one the application uses:
 //
 //   App:      gateway.sendPrescription(rx)                → DispatchReceipt
 //   FarmaRed: registrarOrdenDespacho(codigoReceta, documentoPaciente,
 //                                    lineas[], emitidaEpoch) → FarmaRedRespuesta
 //
-// Usa nombres en snake_case, fechas en epoch (segundos), códigos de
-// producto propios y un campo "estado" textual.
+// It uses Spanish snake_case names, epoch dates (seconds), its own
+// product codes and a textual "estado" (status) field.
 // ---------------------------------------------------------------------
 
 export interface FarmaRedLinea {
@@ -19,9 +19,9 @@ export interface FarmaRedLinea {
 }
 
 export interface FarmaRedRespuesta {
-  estado: 'ACEPTADA' | 'RECHAZADA';
+  estado: 'ACEPTADA' | 'REJECTED';
   numero_guia: string;
-  fecha_proceso: number; // epoch en segundos
+  fecha_proceso: number; // epoch in seconds
   mensaje?: string;
 }
 
@@ -52,12 +52,12 @@ export class FarmaRedApiClient {
       });
     } catch (err) {
       const e = err as Error;
-      const reason = e.name === 'TimeoutError' ? `sin respuesta en ${this.timeoutMs} ms` : e.message;
-      throw new ExternalServiceError(`FarmaRed no disponible: ${reason}`);
+      const reason = e.name === 'TimeoutError' ? `no response in ${this.timeoutMs} ms` : e.message;
+      throw new ExternalServiceError(`FarmaRed unavailable: ${reason}`);
     }
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new ExternalServiceError(`FarmaRed respondió HTTP ${res.status}`, text.slice(0, 200));
+      throw new ExternalServiceError(`FarmaRed answered HTTP ${res.status}`, text.slice(0, 200));
     }
     return (await res.json()) as FarmaRedRespuesta;
   }

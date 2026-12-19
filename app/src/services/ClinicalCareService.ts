@@ -21,19 +21,19 @@ import type { PrescriptionItem } from '../domain/types';
 import { CareCommandValidator } from './validation';
 
 /**
- * SERVICIO REAL (sujeto real del Proxy).
- * Operación de negocio "Atención y prescripción" que involucra 4 tablas:
+ * REAL SERVICE (real subject of the Proxy).
+ * "Care and prescription" business operation:
  *
- *   1. Bloquear la cita (appointments)            SELECT ... FOR UPDATE
- *   2. Verificar paciente y médico activos        (patients, doctors)
- *   3. Crear la receta                            INSERT prescriptions
- *   4. Registrar cada medicamento                 INSERT prescription_medicines
- *   5. Descontar inventario                       UPDATE medicines
- *   6. Cerrar la cita                             UPDATE appointments → completed
- *   7. COMMIT  → publicar evento PRESCRIPCION_REGISTRADA (Observer)
+ *   1. Lock the appointment                       SELECT ... FOR UPDATE
+ *   2. Check that patient and doctor are active   (patients, doctors)
+ *   3. Create the prescription                    INSERT prescriptions
+ *   4. Register each medicine                     INSERT prescription_medicines
+ *   5. Decrement the inventory                    UPDATE medicines
+ *   6. Close the appointment                      UPDATE appointments → completed
+ *   7. COMMIT  → publish event PRESCRIPCION_REGISTRADA (Observer)
  *
- * Depende solo de abstracciones (DIP): TransactionRunner, repositorios y
- * EventPublisher se inyectan desde la raíz de composición.
+ * Depends only on abstractions (DIP): TransactionRunner, repositories and
+ * EventPublisher are injected from the composition root.
  */
 export class ClinicalCareService implements CareOperations {
   constructor(
@@ -48,39 +48,39 @@ export class ClinicalCareService implements CareOperations {
 
   async registerCare(cmd: CareCommand, ctx: RequestContext): Promise<CareResult> {
     this.validator.validate(cmd);
-    const createdBy = ctx.username ?? 'desconocido';
+    const createdBy = ctx.username ?? 'unknown';
 
-    const { result, trace } = await this.tx.run('Atención y prescripción', async (tx) => {
-      // 1. Bloqueo pesimista de la cita
-      tx.log(`SELECT ... FOR UPDATE sobre la cita #${cmd.appointmentId} (esperando bloqueo de fila)`);
+    const { result, trace } = await this.tx.run('Care and prescription', async (tx) => {
+      // 1. Pessimistic lock on the appointment
+      tx.log(`SELECT ... FOR UPDATE on appointment #${cmd.appointmentId} (waiting for the row lock)`);
       const appt = await this.appointments.lockForCare(tx.db, cmd.appointmentId);
-      if (!appt) throw new NotFoundError(`La cita #${cmd.appointmentId} no existe`);
-      tx.log(`Bloqueo obtenido. Cita #${appt.appointmentId} en estado '${appt.status}'`);
+      if (!appt) throw new NotFoundError(`Appointment #${cmd.appointmentId} does not exist`);
+      tx.log(`Lock acquired. Appointment #${appt.appointmentId} has status '${appt.status}'`);
 
-      // 2. Reglas de negocio
+      // 2. Business rules
       if (appt.status !== 'scheduled') {
         throw new BusinessRuleError(
-          `La cita #${appt.appointmentId} ya está '${appt.status}'. Una cita solo puede atenderse una vez.`,
+          `Appointment #${appt.appointmentId} is already '${appt.status}'. An appointment can only be attended once.`,
         );
       }
-      if (!appt.patientActive) throw new BusinessRuleError(`El paciente "${appt.patientName}" está inactivo`);
-      if (!appt.doctorActive) throw new BusinessRuleError(`El médico "${appt.doctorName}" está inactivo`);
-      tx.log(`Paciente "${appt.patientName}" y médico "${appt.doctorName}" verificados`);
+      if (!appt.patientActive) throw new BusinessRuleError(`Patient "${appt.patientName}" is inactive`);
+      if (!appt.doctorActive) throw new BusinessRuleError(`Doctor "${appt.doctorName}" is inactive`);
+      tx.log(`Patient "${appt.patientName}" and doctor "${appt.doctorName}" verified`);
 
-      // 3. Receta
+      // 3. Prescription
       const rx = await this.prescriptions.create(tx.db, {
         appointmentId: appt.appointmentId,
         diagnosis: cmd.diagnosis,
         notes: cmd.notes,
         createdBy,
       });
-      tx.log(`INSERT prescriptions → receta #${rx.prescriptionId}`);
+      tx.log(`INSERT prescriptions → prescription #${rx.prescriptionId}`);
 
-      // 4 y 5. Detalle + inventario
+      // 4 and 5. Items + inventory
       const items: PrescriptionItem[] = [];
       for (const item of cmd.items) {
         await this.prescriptions.addItem(tx.db, rx.prescriptionId, item);
-        tx.log(`INSERT prescription_medicines → medicamento #${item.medicineId} × ${item.quantity}`);
+        tx.log(`INSERT prescription_medicines → medicine #${item.medicineId} × ${item.quantity}`);
 
         const updated = await this.medicineStock.decrementStock(tx.db, item.medicineId, item.quantity);
         if (!updated) {
@@ -93,26 +93,26 @@ export class ClinicalCareService implements CareOperations {
         items.push({ ...item, medicineName: updated.name });
       }
 
-      // Ventana para demostrar concurrencia: se mantienen los bloqueos.
+      // Window to demonstrate concurrency: the locks are held.
       if (cmd.holdMs && cmd.holdMs > 0) {
-        tx.log(`pg_sleep(${cmd.holdMs / 1000}) — reteniendo los bloqueos para la prueba de aislamiento`);
+        tx.log(`pg_sleep(${cmd.holdMs / 1000}) — holding the locks for the isolation test`);
         await tx.db.query('SELECT pg_sleep($1)', [cmd.holdMs / 1000]);
       }
 
-      // Error provocado para demostrar ATOMICIDAD.
+      // Deliberate error to demonstrate ATOMICITY.
       if (cmd.simulateFailure) {
-        tx.log('⚠ ERROR SIMULADO: ya se insertó la receta, su detalle y se descontó inventario');
+        tx.log('⚠ SIMULATED ERROR: the prescription and its items were inserted and the inventory decremented');
         throw new SimulatedFailureError();
       }
 
-      // 6. Cerrar la cita
+      // 6. Close the appointment
       await this.appointments.markCompleted(tx.db, appt.appointmentId);
-      tx.log(`UPDATE appointments → cita #${appt.appointmentId}: scheduled → completed`);
+      tx.log(`UPDATE appointments → appointment #${appt.appointmentId}: scheduled → completed`);
 
       return { appt, rx, items };
     });
 
-    // 7. Solo después del COMMIT se notifica a los observadores.
+    // 7. Observers are notified only after the COMMIT.
     const payload: PrescriptionRegisteredPayload = {
       prescriptionId: result.rx.prescriptionId,
       appointmentId: result.appt.appointmentId,

@@ -1,7 +1,7 @@
 -- =====================================================================
---  MediTrack — datos de demostración
---  Las fechas de las citas se calculan desde CURRENT_DATE para que
---  siempre existan citas futuras pendientes de atención.
+--  MediTrack — demonstration data (names and diagnoses are sample data in Spanish)
+--  Appointment dates are computed from CURRENT_DATE so that there are
+--  always future appointments waiting to be attended.
 -- =====================================================================
 
 INSERT INTO departments (name) VALUES
@@ -34,10 +34,10 @@ INSERT INTO medicines (name, unit_price, stock_quantity) VALUES
   ('Losartán 50 mg',            0.40,  80),
   ('Metformina 850 mg',         0.30, 150),
   ('Salbutamol inhalador',      4.50,  25),
-  ('Insulina glargina 100 UI',  18.75,  1),   -- última unidad: escenario de concurrencia
+  ('Insulina glargina 100 UI',  18.75,  1),   -- last unit: concurrency scenario
   ('Omeprazol 20 mg',           0.35, 200);
 
--- Citas atendidas en el pasado (con su receta) y citas futuras pendientes
+-- Past appointments (with their prescription) and pending future ones
 INSERT INTO appointments (patient_id, doctor_id, appointment_date, appointment_time, reason, status, completed_at) VALUES
   (1, 1, CURRENT_DATE - 10, '09:00', 'Control general',         'completed', (CURRENT_DATE - 10) + TIME '09:30'),
   (2, 2, CURRENT_DATE - 7,  '10:30', 'Hipertensión arterial',   'completed', (CURRENT_DATE - 7)  + TIME '11:00');

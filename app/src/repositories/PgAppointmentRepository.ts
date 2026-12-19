@@ -45,9 +45,9 @@ export class PgAppointmentRepository implements AppointmentReader, AppointmentWr
   }
 
   /**
-   * SELECT ... FOR UPDATE: bloquea la fila de la cita hasta el COMMIT/ROLLBACK.
-   * Si otra transacción ya la bloqueó, esta espera; al obtener el bloqueo
-   * (READ COMMITTED) vuelve a leer la versión ya confirmada de la fila.
+   * SELECT ... FOR UPDATE: locks the appointment row until COMMIT/ROLLBACK.
+   * If another transaction already locked it, this one waits; once it gets the
+   * lock (READ COMMITTED) it re-reads the committed version of the row.
    */
   async lockForCare(db: Queryable, id: number): Promise<AppointmentForCare | null> {
     const { rows } = await db.query<AppointmentForCare>(

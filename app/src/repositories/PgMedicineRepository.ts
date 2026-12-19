@@ -17,9 +17,9 @@ export class PgMedicineRepository implements MedicineCatalog, MedicineStock {
   }
 
   /**
-   * Descuento atómico y condicionado: el UPDATE toma un bloqueo de fila y
-   * solo modifica si el stock alcanza. Si otra transacción descontó antes,
-   * PostgreSQL re-evalúa la condición WHERE sobre la versión confirmada.
+   * Atomic conditional decrement: the UPDATE takes a row lock and only
+   * modifies the row if there is enough stock. If another transaction went first,
+   * PostgreSQL re-evaluates the WHERE condition on the committed version.
    */
   async decrementStock(db: Queryable, medicineId: number, quantity: number): Promise<Medicine | null> {
     const { rows } = await db.query<Medicine>(

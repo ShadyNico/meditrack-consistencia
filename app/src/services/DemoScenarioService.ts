@@ -4,7 +4,7 @@ import type { AppointmentWriter, MedicineStock } from '../contracts/repositories
 import { AppError } from '../domain/errors';
 import type { ConsistencyChecker } from './ConsistencyChecker';
 
-// IDs del catálogo sembrado en database/02_seed.sql
+// Catalog ids seeded in database/02_seed.sql
 const MED = { PARACETAMOL: 1, IBUPROFENO: 2, AMOXICILINA: 3, INSULINA: 7 } as const;
 
 interface Outcome {
@@ -18,8 +18,8 @@ interface Outcome {
 }
 
 /**
- * Escenarios reproducibles para demostrar las propiedades ACID.
- * Todos usan la MISMA operación de negocio a través del Proxy.
+ * Reproducible scenarios that demonstrate the ACID properties.
+ * All of them use the SAME business operation through the Proxy.
  */
 export class DemoScenarioService {
   constructor(
@@ -32,16 +32,16 @@ export class DemoScenarioService {
   ) {}
 
   // ------------------------------------------------------------------
-  // Operación normal → COMMIT
+  // Normal operation → COMMIT
   // ------------------------------------------------------------------
   async normal() {
-    const appt = await this.newAppointment(5, 1, 'Demo: operación normal');
+    const appt = await this.newAppointment(5, 1, 'Demo: normal operation');
     const before = await this.snapshot(appt, [MED.PARACETAMOL, MED.IBUPROFENO]);
     const result = await this.care.registerCare(
       this.command(appt, [
         { medicineId: MED.PARACETAMOL, quantity: 10 },
         { medicineId: MED.IBUPROFENO, quantity: 6 },
-      ], { diagnosis: 'Lumbalgia aguda' }),
+      ], { diagnosis: 'Acute low back pain' }),
       { username: 'dra.reyes', channel: 'demo-normal' },
     );
     const after = await this.snapshot(appt, [MED.PARACETAMOL, MED.IBUPROFENO]);
@@ -49,21 +49,21 @@ export class DemoScenarioService {
   }
 
   // ------------------------------------------------------------------
-  // ATOMICIDAD → error a mitad de la transacción → ROLLBACK
+  // ATOMICITY → error halfway through the transaction → ROLLBACK
   // ------------------------------------------------------------------
   async atomicity() {
-    const appt = await this.newAppointment(7, 5, 'Demo: atomicidad');
+    const appt = await this.newAppointment(7, 5, 'Demo: atomicity');
     const meds = [MED.PARACETAMOL, MED.AMOXICILINA];
     const before = await this.snapshot(appt, meds);
     let outcome: Outcome;
     try {
-      const r = await this.timed('Cliente', () =>
+      const r = await this.timed('Client', () =>
         this.care.registerCare(
           this.command(appt, [
             { medicineId: MED.PARACETAMOL, quantity: 12 },
             { medicineId: MED.AMOXICILINA, quantity: 21 },
-          ], { diagnosis: 'Faringitis bacteriana', simulateFailure: true }),
-          { username: 'dra.reyes', channel: 'demo-atomicidad' },
+          ], { diagnosis: 'Bacterial pharyngitis', simulateFailure: true }),
+          { username: 'dra.reyes', channel: 'demo-atomicity' },
         ),
       );
       outcome = r;
@@ -79,13 +79,13 @@ export class DemoScenarioService {
       outcome,
       atomicityHeld: unchanged && !outcome.ok,
       explanation: unchanged
-        ? 'La receta, su detalle y el descuento de inventario se ejecutaron dentro de la transacción, pero el error provocó ROLLBACK: la base quedó exactamente igual que antes (todo o nada).'
-        : 'ATENCIÓN: el estado cambió; la atomicidad NO se cumplió.',
+        ? 'The prescription, its items and the inventory decrement ran inside the transaction, but the error caused a ROLLBACK: the database is exactly as before (all or nothing).'
+        : 'WARNING: the state changed; atomicity was NOT honoured.',
     };
   }
 
   // ------------------------------------------------------------------
-  // CONSISTENCIA → operaciones que violarían reglas son rechazadas
+  // CONSISTENCY → operations that would violate rules are rejected
   // ------------------------------------------------------------------
   async consistency() {
     const before = await this.checker.check();
@@ -93,23 +93,23 @@ export class DemoScenarioService {
 
     const tryTx = async (attempt: string, rule: string, work: (db: Queryable) => Promise<unknown>) => {
       try {
-        await this.tx.run(`Consistencia: ${attempt}`, async (t) => {
+        await this.tx.run(`Consistency: ${attempt}`, async (t) => {
           await work(t.db);
         });
-        attempts.push({ attempt, rule, ok: true, rejectedBy: '-', message: 'Se ejecutó (no debería)' });
+        attempts.push({ attempt, rule, ok: true, rejectedBy: '-', message: 'It was executed (it should not)' });
       } catch (err) {
         attempts.push({ attempt, rule, ok: false, ...this.describeRejection(err) });
       }
     };
 
-    await tryTx('Dejar el stock de Ibuprofeno en negativo', 'CHECK chk_stock_non_negative (stock >= 0)', (db) =>
+    await tryTx('Make the Ibuprofen stock negative', 'CHECK chk_stock_non_negative (stock >= 0)', (db) =>
       db.query('UPDATE medicines SET stock_quantity = stock_quantity - (stock_quantity + 5) WHERE medicine_id = $1', [MED.IBUPROFENO]),
     );
-    await tryTx('Crear receta para una cita inexistente (#999999)', 'FOREIGN KEY prescriptions → appointments', (db) =>
+    await tryTx('Create a prescription for a missing appointment (#999999)', 'FOREIGN KEY prescriptions → appointments', (db) =>
       db.query(`INSERT INTO prescriptions (appointment_id, diagnosis, created_by) VALUES (999999, 'x', 'demo')`),
     );
-    await tryTx('Recetar un medicamento inexistente (#99999)', 'FOREIGN KEY prescription_medicines → medicines', async (db) => {
-      const appt = await this.newAppointment(3, 3, 'Demo: consistencia', db);
+    await tryTx('Prescribe a missing medicine (#99999)', 'FOREIGN KEY prescription_medicines → medicines', async (db) => {
+      const appt = await this.newAppointment(3, 3, 'Demo: consistency', db);
       const { rows } = await db.query(
         `INSERT INTO prescriptions (appointment_id, diagnosis, created_by) VALUES ($1, 'x', 'demo') RETURNING prescription_id`,
         [appt],
@@ -120,8 +120,8 @@ export class DemoScenarioService {
         [rows[0].prescription_id],
       );
     });
-    await tryTx('Registrar una cantidad igual a 0', 'CHECK chk_quantity_positive (quantity > 0)', async (db) => {
-      const appt = await this.newAppointment(3, 3, 'Demo: consistencia', db);
+    await tryTx('Register a quantity of 0', 'CHECK chk_quantity_positive (quantity > 0)', async (db) => {
+      const appt = await this.newAppointment(3, 3, 'Demo: consistency', db);
       const { rows } = await db.query(
         `INSERT INTO prescriptions (appointment_id, diagnosis, created_by) VALUES ($1, 'x', 'demo') RETURNING prescription_id`,
         [appt],
@@ -132,28 +132,28 @@ export class DemoScenarioService {
         [rows[0].prescription_id, MED.PARACETAMOL],
       );
     });
-    await tryTx('Crear una segunda receta para la cita #1', 'UNIQUE prescriptions.appointment_id (1 receta por cita)', (db) =>
-      db.query(`INSERT INTO prescriptions (appointment_id, diagnosis, created_by) VALUES (1, 'duplicada', 'demo')`),
+    await tryTx('Create a second prescription for appointment #1', 'UNIQUE prescriptions.appointment_id (1 prescription per appointment)', (db) =>
+      db.query(`INSERT INTO prescriptions (appointment_id, diagnosis, created_by) VALUES (1, 'duplicate', 'demo')`),
     );
 
-    // Reglas de negocio validadas por la aplicación dentro de la transacción
+    // Business rules validated by the application inside the transaction
     const businessAttempt = async (attempt: string, rule: string, fn: () => Promise<unknown>) => {
       try {
         await fn();
-        attempts.push({ attempt, rule, ok: true, rejectedBy: '-', message: 'Se ejecutó (no debería)' });
+        attempts.push({ attempt, rule, ok: true, rejectedBy: '-', message: 'It was executed (it should not)' });
       } catch (err) {
         attempts.push({ attempt, rule, ok: false, ...this.describeRejection(err) });
       }
     };
-    await businessAttempt('Recetar 9999 unidades de Amoxicilina', 'Regla de negocio: no dispensar más que el stock', async () => {
-      const appt = await this.newAppointment(4, 4, 'Demo: consistencia');
+    await businessAttempt('Prescribe 9999 units of Amoxicillin', 'Business rule: do not dispense more than the stock', async () => {
+      const appt = await this.newAppointment(4, 4, 'Demo: consistency');
       await this.care.registerCare(this.command(appt, [{ medicineId: MED.AMOXICILINA, quantity: 9999 }]), {
-        username: 'dra.reyes', channel: 'demo-consistencia',
+        username: 'dra.reyes', channel: 'demo-consistency',
       });
     });
-    await businessAttempt('Atender otra vez la cita #1 (ya completada)', 'Regla de negocio: una cita se atiende una sola vez', () =>
+    await businessAttempt('Attend appointment #1 again (already completed)', 'Business rule: an appointment is attended only once', () =>
       this.care.registerCare(this.command(1, [{ medicineId: MED.PARACETAMOL, quantity: 1 }]), {
-        username: 'dra.reyes', channel: 'demo-consistencia',
+        username: 'dra.reyes', channel: 'demo-consistency',
       }),
     );
 
@@ -164,42 +164,42 @@ export class DemoScenarioService {
       after,
       consistent: before.valid && after.valid && attempts.every((a) => !a.ok),
       explanation:
-        'Cada intento inválido fue rechazado por una restricción de PostgreSQL (CHECK, FOREIGN KEY, UNIQUE) o por una regla de negocio, y su transacción hizo ROLLBACK. La base pasó de un estado válido a un estado válido.',
+        'Every invalid attempt was rejected by a PostgreSQL constraint (CHECK, FOREIGN KEY, UNIQUE) or by a business rule, and its transaction was rolled back. The database went from one valid state to another valid state.',
     };
   }
 
   // ------------------------------------------------------------------
-  // AISLAMIENTO → dos clientes concurrentes sobre el mismo recurso
+  // ISOLATION → two concurrent clients on the same resource
   // ------------------------------------------------------------------
   async isolation(scenario: 'same-appointment' | 'last-unit', holdMs = 2000) {
     if (scenario === 'same-appointment') {
-      const appt = await this.newAppointment(6, 2, 'Demo: aislamiento (misma cita)');
+      const appt = await this.newAppointment(6, 2, 'Demo: isolation (same appointment)');
       const before = await this.snapshot(appt, [MED.PARACETAMOL]);
       const outcomes = await Promise.all([
-        this.attempt('Cliente A (dra.reyes)', 'dra.reyes', this.command(appt, [{ medicineId: MED.PARACETAMOL, quantity: 2 }], { holdMs })),
-        this.attempt('Cliente B (dr.mendez)', 'dr.mendez', this.command(appt, [{ medicineId: MED.PARACETAMOL, quantity: 2 }], { holdMs })),
+        this.attempt('Client A (dra.reyes)', 'dra.reyes', this.command(appt, [{ medicineId: MED.PARACETAMOL, quantity: 2 }], { holdMs })),
+        this.attempt('Client B (dr.mendez)', 'dr.mendez', this.command(appt, [{ medicineId: MED.PARACETAMOL, quantity: 2 }], { holdMs })),
       ]);
       const after = await this.snapshot(appt, [MED.PARACETAMOL]);
       return {
         scenario,
-        resource: `Cita #${appt}`,
+        resource: `Appointment #${appt}`,
         before,
         after,
         outcomes,
         consistent: outcomes.filter((o) => o.ok).length === 1 && after.prescriptionsForAppointment === 1,
         explanation:
-          'Ambos clientes intentan atender la MISMA cita al mismo tiempo. El primero obtiene el bloqueo con SELECT ... FOR UPDATE; el segundo queda en espera. Cuando el primero hace COMMIT, el segundo obtiene el bloqueo, relee la fila (READ COMMITTED) y ve el estado "completed", por lo que su regla de negocio lo rechaza y hace ROLLBACK. Resultado: una sola receta y el stock se descuenta una sola vez.',
+          'Both clients try to attend the SAME appointment at the same time. The first one gets the lock with SELECT ... FOR UPDATE and the second one waits. When the first commits, the second gets the lock, re-reads the row (READ COMMITTED) and sees the status "completed", so the business rule rejects it and it rolls back. Result: a single prescription, and the stock is decremented only once.',
       };
     }
 
-    // last-unit: queda 1 unidad de insulina y dos médicos la recetan a la vez
+    // last-unit: 1 unit of insulin is left and two doctors prescribe it at the same time
     await this.stock.setStock(this.db, MED.INSULINA, 1);
-    const apptA = await this.newAppointment(4, 4, 'Demo: aislamiento (última unidad) A');
-    const apptB = await this.newAppointment(8, 4, 'Demo: aislamiento (última unidad) B');
+    const apptA = await this.newAppointment(4, 4, 'Demo: isolation (last unit) A');
+    const apptB = await this.newAppointment(8, 4, 'Demo: isolation (last unit) B');
     const before = await this.snapshot(apptA, [MED.INSULINA]);
     const outcomes = await Promise.all([
-      this.attempt('Cliente A (dra.reyes)', 'dra.reyes', this.command(apptA, [{ medicineId: MED.INSULINA, quantity: 1 }], { holdMs, diagnosis: 'Diabetes tipo 1' })),
-      this.attempt('Cliente B (dr.mendez)', 'dr.mendez', this.command(apptB, [{ medicineId: MED.INSULINA, quantity: 1 }], { holdMs, diagnosis: 'Diabetes tipo 1' })),
+      this.attempt('Client A (dra.reyes)', 'dra.reyes', this.command(apptA, [{ medicineId: MED.INSULINA, quantity: 1 }], { holdMs, diagnosis: 'Type 1 diabetes' })),
+      this.attempt('Client B (dr.mendez)', 'dr.mendez', this.command(apptB, [{ medicineId: MED.INSULINA, quantity: 1 }], { holdMs, diagnosis: 'Type 1 diabetes' })),
     ]);
     const after = await this.snapshot(apptA, [MED.INSULINA]);
     const finalStock = (after.stock as Record<string, number>)['Insulina glargina 100 UI'];
@@ -211,27 +211,27 @@ export class DemoScenarioService {
       outcomes,
       consistent: outcomes.filter((o) => o.ok).length === 1 && finalStock === 0,
       explanation:
-        'Dos citas distintas recetan la ÚLTIMA unidad del mismo medicamento al mismo tiempo. El UPDATE condicionado (stock_quantity >= cantidad) bloquea la fila del medicamento; la segunda transacción espera. Tras el COMMIT de la primera, PostgreSQL re-evalúa la condición con el stock ya en 0, no actualiza ninguna fila y la aplicación lanza "stock insuficiente" → ROLLBACK. El stock nunca queda negativo y solo se dispensa una unidad.',
+        'Two different appointments prescribe the LAST unit of the same medicine at the same time. The conditional UPDATE (stock_quantity >= quantity) locks the medicine row and the second transaction waits. After the first COMMIT, PostgreSQL re-evaluates the condition with the stock already at 0, updates no row and the application raises "insufficient stock" → ROLLBACK. The stock never becomes negative and only one unit is dispensed.',
     };
   }
 
   // ------------------------------------------------------------------
-  // utilidades
+  // helpers
   // ------------------------------------------------------------------
   private async attempt(client: string, username: string, cmd: CareCommand): Promise<Outcome> {
     try {
-      return await this.timed(client, () => this.care.registerCare(cmd, { username, channel: 'demo-aislamiento' }));
+      return await this.timed(client, () => this.care.registerCare(cmd, { username, channel: 'demo-isolation' }));
     } catch (e) {
       return e as Outcome;
     }
   }
 
-  /** Ejecuta y devuelve un Outcome (lanza el Outcome si falla). */
+  /** Runs the function and returns an Outcome (throws the Outcome on failure). */
   private async timed(client: string, fn: () => Promise<{ prescriptionId: number; trace: TraceStep[] }>): Promise<Outcome> {
     const start = Date.now();
     try {
       const r = await fn();
-      return { client, ok: true, durationMs: Date.now() - start, message: `COMMIT: receta #${r.prescriptionId} creada`, prescriptionId: r.prescriptionId, trace: r.trace };
+      return { client, ok: true, durationMs: Date.now() - start, message: `COMMIT: prescription #${r.prescriptionId} created`, prescriptionId: r.prescriptionId, trace: r.trace };
     } catch (err) {
       const failure: Outcome = {
         client,
@@ -252,14 +252,14 @@ export class DemoScenarioService {
   ): CareCommand {
     return {
       appointmentId,
-      diagnosis: 'Diagnóstico de demostración',
-      notes: 'Generado por el escenario de demostración',
-      items: items.map((i) => ({ ...i, dosage: '1 tableta', frequencyPerDay: 2, durationDays: 5 })),
+      diagnosis: 'Demo diagnosis',
+      notes: 'Generated by the demo scenario',
+      items: items.map((i) => ({ ...i, dosage: '1 tablet', frequencyPerDay: 2, durationDays: 5 })),
       ...extra,
     };
   }
 
-  /** Crea una cita programada en un horario libre (reintenta si el horario está ocupado). */
+  /** Creates a scheduled appointment in a free slot (retries if the slot is taken). */
   private async newAppointment(patientId: number, doctorId: number, reason: string, txDb?: Queryable): Promise<number> {
     const db = txDb ?? this.db;
     for (let i = 0; i < 20; i++) {
@@ -268,7 +268,7 @@ export class DemoScenarioService {
       const minute = Math.random() < 0.5 ? '00' : '30';
       const date = new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
       try {
-        // Dentro de una transacción se usa SAVEPOINT para poder reintentar si el horario choca
+        // Inside a transaction a SAVEPOINT allows retrying when the slot is taken
         if (txDb) await txDb.query('SAVEPOINT new_appt');
         const a = await this.appointments.create(db, {
           patientId, doctorId, appointmentDate: date, appointmentTime: `${String(hour).padStart(2, '0')}:${minute}`, reason,
@@ -280,7 +280,7 @@ export class DemoScenarioService {
         if (txDb) await txDb.query('ROLLBACK TO SAVEPOINT new_appt');
       }
     }
-    throw new Error('No se encontró un horario libre para la cita de demostración');
+    throw new Error('No free slot found for the demo appointment');
   }
 
   private async snapshot(appointmentId: number, medicineIds: number[]) {
@@ -304,7 +304,7 @@ export class DemoScenarioService {
 
   private describeRejection(err: unknown): { rejectedBy: string; message: string } {
     const e = err as { code?: string; constraint?: string; message: string };
-    if (err instanceof AppError) return { rejectedBy: `Aplicación (${err.code})`, message: err.message };
+    if (err instanceof AppError) return { rejectedBy: `Application (${err.code})`, message: err.message };
     const kind: Record<string, string> = {
       '23514': 'PostgreSQL CHECK',
       '23503': 'PostgreSQL FOREIGN KEY',

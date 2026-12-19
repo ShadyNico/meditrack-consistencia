@@ -1,0 +1,126 @@
+{
+  "info": {
+    "name": "MediTrack - Token Authentication",
+    "description": "Security scenarios for the MediTrack API. 1) Run 'Demo login' (needs ALLOW_DEMO_LOGIN=true) or paste a token copied from the 'Security & Tokens' tab into the collection variable accessToken. 2) Paste an Auth0 access token into auth0Token. No real token is stored in this file.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "accessToken", "value": "" },
+    { "key": "receptionToken", "value": "" },
+    { "key": "auth0Token", "value": "" },
+    { "key": "expiredToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "0. Setup",
+      "item": [
+        {
+          "name": "Demo login (DOCTOR) - stores accessToken",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));",
+            "pm.collectionVariables.set('accessToken', pm.response.json().accessToken);"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"username\": \"dra.reyes\" }" },
+            "url": "{{baseUrl}}/auth/demo/login"
+          }
+        },
+        {
+          "name": "Demo login (RECEPCIONISTA) - stores receptionToken",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.collectionVariables.set('receptionToken', pm.response.json().accessToken);"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"username\": \"recepcion\" }" },
+            "url": "{{baseUrl}}/auth/demo/login"
+          }
+        },
+        {
+          "name": "Short-lived token (ttl 2 s) - stores expiredToken (wait 8 s before using it)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.collectionVariables.set('expiredToken', pm.response.json().accessToken);"
+          ] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"username\": \"dra.reyes\", \"ttlSeconds\": 2 }" },
+            "url": "{{baseUrl}}/auth/demo/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. No token -> 401",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('401', () => pm.response.to.have.status(401));", "pm.test('WWW-Authenticate', () => pm.response.to.have.header('WWW-Authenticate'));"] } }],
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/patients" }
+    },
+    {
+      "name": "2. Valid token -> 200 (GET /api/patients)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('200', () => pm.response.to.have.status(200));"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": "{{baseUrl}}/api/patients" }
+    },
+    {
+      "name": "2b. Valid token -> 200 (GET /api/profile)",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": "{{baseUrl}}/api/profile" }
+    },
+    {
+      "name": "3. Modified token -> 401",
+      "event": [
+        { "listen": "prerequest", "script": { "exec": [
+          "const [h, p, s] = pm.collectionVariables.get('accessToken').split('.');",
+          "const payload = JSON.parse(Buffer.from(p, 'base64').toString());",
+          "payload.role = 'ADMIN'; payload.permissions = ['manage:users'];",
+          "const b64 = Buffer.from(JSON.stringify(payload)).toString('base64').replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');",
+          "pm.variables.set('tamperedToken', `${h}.${b64}.${s}`);"
+        ] } },
+        { "listen": "test", "script": { "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }
+      ],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{tamperedToken}}" }], "url": "{{baseUrl}}/api/admin/users" }
+    },
+    {
+      "name": "4. Expired token -> 401",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }],
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{expiredToken}}" }], "url": "{{baseUrl}}/api/patients" }
+    },
+    {
+      "name": "5. Insufficient permissions -> 403 (RECEPCIONISTA on POST /api/care)",
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('403', () => pm.response.to.have.status(403));"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{receptionToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{ \"appointmentId\": 3, \"diagnosis\": \"x\", \"items\": [{ \"medicineId\": 1, \"quantity\": 1, \"dosage\": \"x\", \"frequencyPerDay\": 1, \"durationDays\": 1 }] }" },
+        "url": "{{baseUrl}}/api/care"
+      }
+    },
+    {
+      "name": "5b. Insufficient permissions -> 403 (DOCTOR on /api/admin/users)",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": "{{baseUrl}}/api/admin/users" }
+    },
+    {
+      "name": "6. Logout (cookie of the demo login) then repeat request 2 -> 401",
+      "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" }
+    },
+    {
+      "name": "JWT inspector (decode + verify)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{ \"token\": \"{{accessToken}}\" }" },
+        "url": "{{baseUrl}}/auth/jwt/inspect"
+      }
+    },
+    {
+      "name": "Auth0 token -> GET /api/profile",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{auth0Token}}" }], "url": "{{baseUrl}}/api/profile" }
+    },
+    {
+      "name": "Auth0 token -> GET /api/patients (needs read:records in Auth0)",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{auth0Token}}" }], "url": "{{baseUrl}}/api/patients" }
+    }
+  ]
+}

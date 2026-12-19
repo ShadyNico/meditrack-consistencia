@@ -2,9 +2,9 @@ import type { DispatchReceipt, PharmacyGateway, PrescriptionDispatch } from '../
 import type { CircuitBreaker } from './CircuitBreaker';
 
 /**
- * Envuelve cualquier PharmacyGateway con un Circuit Breaker.
- * Implementa el mismo contrato, así que el resto de la aplicación
- * no sabe que existe la protección (OCP + LSP).
+ * Wraps any PharmacyGateway with a Circuit Breaker.
+ * It implements the same contract, so the rest of the application
+ * does not know the protection exists (OCP + LSP).
  */
 export class ResilientPharmacyGateway implements PharmacyGateway {
   constructor(

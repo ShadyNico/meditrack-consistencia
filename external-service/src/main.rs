@@ -1,13 +1,13 @@
 //! =====================================================================
-//!  FarmaRed — servicio externo SIMULADO de despacho de recetas (Rust).
+//!  FarmaRed — SIMULATED external prescription dispatch service (Rust).
 //!
-//!  Expone una API con una interfaz DIFERENTE a la de MediTrack, por eso
-//!  la aplicación necesita un Adapter (FarmaRedPharmacyAdapter).
+//!  It exposes an API whose interface is DIFFERENT from MediTrack's, so
+//!  the application needs an Adapter (FarmaRedPharmacyAdapter).
 //!
-//!  Modos de operación (para demostrar el Circuit Breaker):
-//!    up   → responde 201 con estado ACEPTADA
-//!    down → responde 503 (servicio no disponible)
-//!    slow → tarda 5 s (supera el timeout de 2 s de la aplicación)
+//!  Operating modes (to demonstrate the Circuit Breaker):
+//!    up   → answers 201 with estado ACEPTADA (accepted)
+//!    down → answers 503 (service unavailable)
+//!    slow → takes 5 s (longer than the application's 2 s timeout)
 //!
 //!  Endpoints:
 //!    POST /farmared/v2/ordenes-despacho
@@ -29,7 +29,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 // ---------------------------------------------------------------------
-// Estado compartido entre solicitudes (seguro para concurrencia)
+// State shared between requests (thread-safe)
 // ---------------------------------------------------------------------
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Mode {
@@ -93,7 +93,7 @@ impl AppState {
 type Shared = Arc<AppState>;
 
 // ---------------------------------------------------------------------
-// Contrato propio de FarmaRed (snake_case, fechas epoch, códigos propios)
+// FarmaRed's own contract (Spanish snake_case names, epoch dates, own codes)
 // ---------------------------------------------------------------------
 #[derive(Deserialize)]
 struct Linea {
@@ -113,17 +113,17 @@ struct OrdenDespacho {
 impl OrdenDespacho {
     fn validar(&self) -> Result<(), String> {
         if self.codigo_receta.trim().is_empty() || self.documento_paciente.trim().is_empty() {
-            return Err("codigo_receta y documento_paciente son obligatorios".into());
+            return Err("codigo_receta and documento_paciente are required".into());
         }
         if self.lineas.is_empty() {
-            return Err("la orden debe tener al menos una línea".into());
+            return Err("the order must have at least one line".into());
         }
         if self.emitida_epoch <= 0 {
-            return Err("emitida_epoch inválido".into());
+            return Err("invalid emitida_epoch".into());
         }
         for linea in &self.lineas {
             if linea.codigo_producto.trim().is_empty() || linea.indicacion.trim().is_empty() || linea.unidades <= 0 {
-                return Err(format!("línea inválida para el producto '{}'", linea.codigo_producto));
+                return Err(format!("invalid line for product '{}'", linea.codigo_producto));
             }
         }
         Ok(())
@@ -131,11 +131,11 @@ impl OrdenDespacho {
 }
 
 // ---------------------------------------------------------------------
-// Utilidades
+// Helpers
 // ---------------------------------------------------------------------
 fn log(state: &AppState, message: &str) {
     let now = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ");
-    println!("[FarmaRed-rs {now}] [modo={}] {message}", state.mode().as_str());
+    println!("[FarmaRed-rs {now}] [mode={}] {message}", state.mode().as_str());
 }
 
 fn epoch_millis() -> u128 {
@@ -167,14 +167,14 @@ async fn registrar_orden(State(state): State<Shared>, body: Option<Json<Value>>)
     match state.mode() {
         Mode::Down => {
             state.rejected.fetch_add(1, Ordering::SeqCst);
-            log(&state, "✖ solicitud rechazada: servicio NO DISPONIBLE (503)");
+            log(&state, "✖ request rejected: service UNAVAILABLE (503)");
             return reply(
                 StatusCode::SERVICE_UNAVAILABLE,
-                json!({ "error": "SERVICIO_NO_DISPONIBLE", "mensaje": "FarmaRed está en mantenimiento" }),
+                json!({ "error": "SERVICIO_NO_DISPONIBLE", "mensaje": "FarmaRed is under maintenance" }),
             );
         }
         Mode::Slow => {
-            log(&state, "… respuesta lenta (5 s)");
+            log(&state, "… slow response (5 s)");
             tokio::time::sleep(Duration::from_secs(5)).await;
         }
         Mode::Up => {}
@@ -186,15 +186,15 @@ async fn registrar_orden(State(state): State<Shared>, body: Option<Json<Value>>)
     let orden: OrdenDespacho = match serde_json::from_value(raw) {
         Ok(orden) => orden,
         Err(err) => {
-            log(&state, &format!("✖ formato inválido: {err}"));
+            log(&state, &format!("✖ invalid format: {err}"));
             return reply(
                 StatusCode::UNPROCESSABLE_ENTITY,
-                json!({ "estado": "RECHAZADA", "mensaje": format!("Formato de orden inválido: {err}") }),
+                json!({ "estado": "RECHAZADA", "mensaje": format!("Invalid order format: {err}") }),
             );
         }
     };
     if let Err(motivo) = orden.validar() {
-        log(&state, &format!("✖ orden {} rechazada: {motivo}", orden.codigo_receta));
+        log(&state, &format!("✖ order {} rejected: {motivo}", orden.codigo_receta));
         return reply(StatusCode::UNPROCESSABLE_ENTITY, json!({ "estado": "RECHAZADA", "mensaje": motivo }));
     }
 
@@ -204,7 +204,7 @@ async fn registrar_orden(State(state): State<Shared>, body: Option<Json<Value>>)
     log(
         &state,
         &format!(
-            "✔ orden {} ({} líneas, {} unidades, paciente {}) ACEPTADA → guía {}",
+            "✔ order {} ({} lines, {} units, patient {}) ACCEPTED → tracking {}",
             orden.codigo_receta,
             orden.lineas.len(),
             unidades,
@@ -230,15 +230,15 @@ struct ModeRequest {
 
 async fn set_mode(State(state): State<Shared>, body: Option<Json<ModeRequest>>) -> Response {
     let Some(Json(request)) = body else {
-        return reply(StatusCode::BAD_REQUEST, json!({ "error": "mode debe ser up, down o slow" }));
+        return reply(StatusCode::BAD_REQUEST, json!({ "error": "mode must be up, down or slow" }));
     };
     match Mode::parse(&request.mode) {
         Some(mode) => {
             state.set_mode(mode);
-            log(&state, &format!("modo cambiado a \"{}\"", mode.as_str()));
+            log(&state, &format!("mode changed to \"{}\"", mode.as_str()));
             reply(StatusCode::OK, state.counters())
         }
-        None => reply(StatusCode::BAD_REQUEST, json!({ "error": "mode debe ser up, down o slow" })),
+        None => reply(StatusCode::BAD_REQUEST, json!({ "error": "mode must be up, down or slow" })),
     }
 }
 
@@ -287,10 +287,10 @@ async fn main() {
 
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port))
         .await
-        .expect("no se pudo abrir el puerto del servicio");
-    log(&state, &format!("servicio externo (Rust + axum) escuchando en el puerto {port}"));
+        .expect("could not open the service port");
+    log(&state, &format!("external service (Rust + axum) listening on port {port}"));
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await
-        .expect("error del servidor HTTP");
+        .expect("HTTP server error");
 }

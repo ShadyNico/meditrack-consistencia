@@ -4,7 +4,7 @@ import { NotFoundError } from '../domain/errors';
 import type { Patient } from '../domain/types';
 import { PatientValidator } from './validation';
 
-/** CRUD de pacientes (entidad principal). Eliminación lógica: is_active = false. */
+/** Patients CRUD (main entity). Logical deletion: is_active = false. */
 export class PatientService {
   constructor(
     private readonly db: Queryable,
@@ -19,7 +19,7 @@ export class PatientService {
 
   async get(id: number): Promise<Patient> {
     const patient = await this.reader.findById(this.db, id);
-    if (!patient) throw new NotFoundError(`Paciente #${id} no existe`);
+    if (!patient) throw new NotFoundError(`Patient #${id} does not exist`);
     return patient;
   }
 
@@ -29,19 +29,19 @@ export class PatientService {
 
   async update(id: number, body: Record<string, unknown>): Promise<Patient> {
     const updated = await this.writer.update(this.db, id, this.validator.validate(body));
-    if (!updated) throw new NotFoundError(`Paciente #${id} no existe`);
+    if (!updated) throw new NotFoundError(`Patient #${id} does not exist`);
     return updated;
   }
 
   async deactivate(id: number): Promise<Patient> {
     const p = await this.writer.setActive(this.db, id, false);
-    if (!p) throw new NotFoundError(`Paciente #${id} no existe`);
+    if (!p) throw new NotFoundError(`Patient #${id} does not exist`);
     return p;
   }
 
   async reactivate(id: number): Promise<Patient> {
     const p = await this.writer.setActive(this.db, id, true);
-    if (!p) throw new NotFoundError(`Paciente #${id} no existe`);
+    if (!p) throw new NotFoundError(`Patient #${id} does not exist`);
     return p;
   }
 }

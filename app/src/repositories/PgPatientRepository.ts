@@ -6,7 +6,7 @@ const COLUMNS = `patient_id AS "patientId", full_name AS "fullName", date_of_bir
   gender, email, blood_group AS "bloodGroup", is_active AS "isActive",
   created_at AS "createdAt", updated_at AS "updatedAt"`;
 
-/** Responsabilidad única: SQL de la tabla patients. */
+/** Single responsibility: SQL of the patients table. */
 export class PgPatientRepository implements PatientReader, PatientWriter {
   async findAll(db: Queryable, opts: { includeInactive: boolean }): Promise<Patient[]> {
     const where = opts.includeInactive ? '' : 'WHERE is_active';

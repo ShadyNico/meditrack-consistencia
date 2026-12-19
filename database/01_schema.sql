@@ -1,25 +1,25 @@
 -- =====================================================================
---  MediTrack — esquema PostgreSQL
---  Fuente de referencia: https://github.com/dilnazgrewal/MediTrack
---  (el repositorio original define el modelo con SQLAlchemy en models.py;
---   no incluye script SQL, por lo que este DDL se derivó de esos modelos).
+--  MediTrack — PostgreSQL schema
+--  Reference source: https://github.com/dilnazgrewal/MediTrack
+--  (the original repository defines the model with SQLAlchemy in models.py and
+--   has no SQL script, so this DDL was derived from those models).
 --
---  Adaptaciones documentadas (ver README, sección "Cambios al esquema"):
---   * Se tradujo el modelo ORM a DDL nativo de PostgreSQL.
---   * Se añadieron restricciones CHECK (stock >= 0, cantidades > 0,
---     estados válidos, grupo sanguíneo y género válidos).
---   * appointments: columnas reason y completed_at.
+--  Documented adaptations:
+--   * The ORM model was translated to native PostgreSQL DDL.
+--   * CHECK constraints were added (stock >= 0, quantities > 0,
+--     valid statuses, blood group and gender).
+--   * appointments: reason and completed_at columns.
 --   * prescriptions: diagnosis, created_by, dispatch_status, dispatch_reference.
---   * prescription_medicines: quantity (unidades a dispensar).
---   * medicines: is_discontinued (mencionado en el README original).
---   * Tablas de soporte nuevas: app_users (usuarios de prueba para el Proxy)
---     y audit_log (auditoría del Proxy y del Observer).
+--   * prescription_medicines: quantity (units to dispense).
+--   * medicines: is_discontinued (mentioned in the original README).
+--   * New support tables: app_users (demo users) and
+--     audit_log (audit written by the Proxy and the Observer).
 -- =====================================================================
 
 SET client_min_messages = warning;
 
 -- ---------------------------------------------------------------------
--- Departamentos (catálogo)
+-- Departments (catalog)
 -- ---------------------------------------------------------------------
 CREATE TABLE departments (
     department_id  SERIAL PRIMARY KEY,
@@ -41,7 +41,7 @@ CREATE TABLE doctors (
 );
 
 -- ---------------------------------------------------------------------
--- Patients  (entidad principal del CRUD; eliminación lógica con is_active)
+-- Patients  (main CRUD entity; logical deletion with is_active)
 -- ---------------------------------------------------------------------
 CREATE TABLE patients (
     patient_id     SERIAL PRIMARY KEY,
@@ -69,9 +69,9 @@ CREATE TABLE appointments (
                       CONSTRAINT chk_appointment_status CHECK (status IN ('scheduled', 'completed', 'cancelled')),
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     completed_at      TIMESTAMPTZ,
-    -- Un médico no puede tener dos citas en el mismo horario (regla original)
+    -- A doctor cannot have two appointments in the same slot (original rule)
     CONSTRAINT uq_doctor_slot UNIQUE (doctor_id, appointment_date, appointment_time),
-    -- Una cita está completada si y solo si tiene fecha de atención
+    -- An appointment is completed if and only if it has a completion date
     CONSTRAINT chk_completed_at CHECK ((status = 'completed') = (completed_at IS NOT NULL))
 );
 
@@ -79,7 +79,7 @@ CREATE INDEX idx_appointments_patient ON appointments(patient_id);
 CREATE INDEX idx_appointments_status  ON appointments(status);
 
 -- ---------------------------------------------------------------------
--- Medicines (inventario que se descuenta en la operación principal)
+-- Medicines (inventory decremented by the main operation)
 -- ---------------------------------------------------------------------
 CREATE TABLE medicines (
     medicine_id      SERIAL PRIMARY KEY,
@@ -90,7 +90,7 @@ CREATE TABLE medicines (
 );
 
 -- ---------------------------------------------------------------------
--- Prescriptions (una por cita atendida: UNIQUE appointment_id)
+-- Prescriptions (one per attended appointment: UNIQUE appointment_id)
 -- ---------------------------------------------------------------------
 CREATE TABLE prescriptions (
     prescription_id     SERIAL PRIMARY KEY,
@@ -105,7 +105,7 @@ CREATE TABLE prescriptions (
 );
 
 -- ---------------------------------------------------------------------
--- Prescription_medicines (detalle N:M receta ↔ medicamento)
+-- Prescription_medicines (N:M detail prescription ↔ medicine)
 -- ---------------------------------------------------------------------
 CREATE TABLE prescription_medicines (
     id                 SERIAL PRIMARY KEY,
@@ -119,7 +119,7 @@ CREATE TABLE prescription_medicines (
 );
 
 -- ---------------------------------------------------------------------
--- Soporte: usuarios de prueba (identidad simulada para el Proxy)
+-- Support: demo users (password-less sign-in, development only)
 -- ---------------------------------------------------------------------
 CREATE TABLE app_users (
     username   VARCHAR(50) PRIMARY KEY,
@@ -130,7 +130,7 @@ CREATE TABLE app_users (
 );
 
 -- ---------------------------------------------------------------------
--- Soporte: auditoría (escrita por el Proxy y por AuditObserver)
+-- Support: audit (written by the Proxy and AuditObserver)
 -- ---------------------------------------------------------------------
 CREATE TABLE audit_log (
     audit_id    BIGSERIAL PRIMARY KEY,

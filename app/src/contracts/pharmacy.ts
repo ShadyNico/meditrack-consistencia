@@ -1,6 +1,6 @@
-// Interfaz que USA la aplicación para enviar recetas a una farmacia.
-// El proveedor externo (FarmaRed) expone una interfaz distinta; el
-// Adapter se encarga de la traducción.
+// Interface USED by the application to send prescriptions to a pharmacy.
+// The external provider (FarmaRed) exposes a different interface; the
+// Adapter takes care of the translation.
 
 export interface PrescriptionDispatch {
   prescriptionId: number;

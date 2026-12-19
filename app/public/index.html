@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MediTrack · Consistencia transaccional</title>
+  <title>MediTrack · Clinical care and token authentication</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -12,117 +12,134 @@
     <span class="logo">✚</span>
     <div>
       <h1>MediTrack</h1>
-      <small>Atención y prescripción · ACID · SOLID · Proxy · Observer · Adapter · Circuit Breaker</small>
+      <small>Care and prescription · ACID · SOLID · Proxy · Observer · Adapter · Circuit Breaker</small>
     </div>
   </div>
   <div class="session">
-    <label>Usuario (X-User)
-      <select id="userSelect"></select>
-    </label>
-    <div class="boot" id="bootInfo">conectando…</div>
+    <div id="sessionBox" class="session-box"></div>
+    <div class="boot" id="bootInfo">connecting…</div>
   </div>
 </header>
 
+<!-- ============ SIGN IN (shown when there is no session) ============ -->
+<section id="loginView" class="login-view hidden">
+  <div class="card login-card">
+    <h2>Sign in to MediTrack</h2>
+    <p class="hint">The REST API only accepts requests with a valid <b>Bearer access token</b>. Sign in with an identity provider; the server keeps the session and issues a short-lived JWT for the API.</p>
+    <div id="authError"></div>
+    <div id="providerButtons" class="provider-buttons"></div>
+    <div id="demoLogin" class="demo-login hidden">
+      <h3>Demo users <small>(ALLOW_DEMO_LOGIN — development only, no password)</small></h3>
+      <div class="actions">
+        <select id="demoUser"></select>
+        <button class="ghost" id="demoLoginBtn">Sign in as demo user</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="appView" class="hidden">
 <nav class="tabs" id="tabs">
-  <button data-tab="patients" class="active">Pacientes (CRUD)</button>
-  <button data-tab="appointments">Citas</button>
-  <button data-tab="care">Atención y prescripción</button>
-  <button data-tab="acid">Demostraciones ACID</button>
-  <button data-tab="circuit">Servicio externo · Circuit Breaker</button>
-  <button data-tab="audit">Auditoría y eventos</button>
+  <button data-tab="patients" class="active">Patients (CRUD)</button>
+  <button data-tab="appointments">Appointments</button>
+  <button data-tab="care">Care and prescription</button>
+  <button data-tab="acid">ACID demos</button>
+  <button data-tab="circuit">External service · Circuit Breaker</button>
+  <button data-tab="audit">Audit and events</button>
+  <button data-tab="security">Security &amp; Tokens</button>
 </nav>
 
 <main>
-  <!-- ============ PACIENTES ============ -->
+  <!-- ============ PATIENTS ============ -->
   <section id="tab-patients" class="tab active">
     <div class="grid two">
       <div class="card">
-        <h2 id="patientFormTitle">Registrar paciente</h2>
+        <h2 id="patientFormTitle">Register patient</h2>
         <form id="patientForm" class="form">
           <input type="hidden" name="patientId">
-          <label>Nombre completo<input name="fullName" required maxlength="150"></label>
-          <label>Fecha de nacimiento<input name="dateOfBirth" type="date" required></label>
+          <label>Full name<input name="fullName" required maxlength="150"></label>
+          <label>Date of birth<input name="dateOfBirth" type="date" required></label>
           <div class="row">
-            <label>Género
+            <label>Gender
               <select name="gender"><option value="">—</option><option value="F">F</option><option value="M">M</option><option value="O">O</option></select>
             </label>
-            <label>Grupo sanguíneo
+            <label>Blood group
               <select name="bloodGroup"><option value="">—</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select>
             </label>
           </div>
-          <label>Correo electrónico<input name="email" type="email" maxlength="150"></label>
+          <label>E-mail<input name="email" type="email" maxlength="150"></label>
           <div class="actions">
-            <button type="submit" class="primary" id="patientSubmit">Guardar</button>
-            <button type="button" id="patientCancel" class="ghost">Limpiar</button>
+            <button type="submit" class="primary" id="patientSubmit">Save</button>
+            <button type="button" id="patientCancel" class="ghost">Clear</button>
           </div>
         </form>
         <div id="patientMsg"></div>
       </div>
       <div class="card">
         <div class="card-head">
-          <h2>Pacientes</h2>
-          <label class="inline"><input type="checkbox" id="showInactive"> mostrar inactivos</label>
+          <h2>Patients</h2>
+          <label class="inline"><input type="checkbox" id="showInactive"> show inactive</label>
         </div>
         <div class="table-wrap"><table id="patientsTable"></table></div>
       </div>
     </div>
   </section>
 
-  <!-- ============ CITAS ============ -->
+  <!-- ============ APPOINTMENTS ============ -->
   <section id="tab-appointments" class="tab">
     <div class="grid two">
       <div class="card">
-        <h2>Agendar cita</h2>
+        <h2>Schedule appointment</h2>
         <form id="appointmentForm" class="form">
-          <label>Paciente<select name="patientId" id="apptPatient" required></select></label>
-          <label>Médico<select name="doctorId" id="apptDoctor" required></select></label>
+          <label>Patient<select name="patientId" id="apptPatient" required></select></label>
+          <label>Doctor<select name="doctorId" id="apptDoctor" required></select></label>
           <div class="row">
-            <label>Fecha<input type="date" name="appointmentDate" required></label>
-            <label>Hora<input type="time" name="appointmentTime" required step="1800"></label>
+            <label>Date<input type="date" name="appointmentDate" required></label>
+            <label>Time<input type="time" name="appointmentTime" required step="1800"></label>
           </div>
-          <label>Motivo<input name="reason" maxlength="255"></label>
-          <div class="actions"><button class="primary" type="submit">Agendar</button></div>
+          <label>Reason<input name="reason" maxlength="255"></label>
+          <div class="actions"><button class="primary" type="submit">Schedule</button></div>
         </form>
         <div id="appointmentMsg"></div>
-        <p class="hint">La restricción <code>UNIQUE (doctor_id, fecha, hora)</code> impide agendar dos citas del mismo médico en el mismo horario.</p>
+        <p class="hint">The <code>UNIQUE (doctor_id, date, time)</code> constraint prevents booking the same doctor twice in one slot.</p>
       </div>
       <div class="card">
         <div class="card-head">
-          <h2>Citas</h2>
-          <select id="apptFilter"><option value="">Todas</option><option value="scheduled" selected>Programadas</option><option value="completed">Completadas</option><option value="cancelled">Canceladas</option></select>
+          <h2>Appointments</h2>
+          <select id="apptFilter"><option value="">All</option><option value="scheduled" selected>Scheduled</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select>
         </div>
         <div class="table-wrap"><table id="appointmentsTable"></table></div>
       </div>
     </div>
   </section>
 
-  <!-- ============ ATENCIÓN ============ -->
+  <!-- ============ CARE ============ -->
   <section id="tab-care" class="tab">
     <div class="grid two">
       <div class="card">
-        <h2>Registrar atención y prescripción</h2>
-        <p class="hint">Operación transaccional sobre <b>appointments</b>, <b>patients</b>, <b>doctors</b>, <b>prescriptions</b>, <b>prescription_medicines</b> y <b>medicines</b>. Pasa por el <b>Proxy</b> (requiere usuario con rol DOCTOR o ADMIN).</p>
+        <h2>Register care and prescription</h2>
+        <p class="hint">Transactional operation on <b>appointments</b>, <b>patients</b>, <b>doctors</b>, <b>prescriptions</b>, <b>prescription_medicines</b> and <b>medicines</b>. It goes through the <b>Proxy</b> (requires the <code>write:care</code> permission).</p>
         <form id="careForm" class="form">
-          <label>Cita programada<select id="careAppointment" required></select></label>
-          <label>Diagnóstico<input name="diagnosis" required maxlength="255" value="Infección respiratoria aguda"></label>
-          <label>Notas<input name="notes" maxlength="500" value="Control en 7 días"></label>
-          <div class="items-head"><h3>Medicamentos</h3><button type="button" id="addItem" class="ghost small">+ agregar</button></div>
+          <label>Scheduled appointment<select id="careAppointment" required></select></label>
+          <label>Diagnosis<input name="diagnosis" required maxlength="255" value="Acute respiratory infection"></label>
+          <label>Notes<input name="notes" maxlength="500" value="Check-up in 7 days"></label>
+          <div class="items-head"><h3>Medicines</h3><button type="button" id="addItem" class="ghost small">+ add</button></div>
           <div id="items"></div>
           <fieldset class="demo-flags">
-            <legend>Opciones de demostración</legend>
-            <label class="inline danger"><input type="checkbox" id="simulateFailure"> Provocar ERROR SIMULADO a mitad de la transacción (→ ROLLBACK)</label>
-            <label class="inline">Retener bloqueos <input type="number" id="holdMs" value="0" min="0" max="15000" step="500" class="tiny"> ms antes del COMMIT (para probar concurrencia con dos pestañas)</label>
+            <legend>Demo options</legend>
+            <label class="inline danger"><input type="checkbox" id="simulateFailure"> Raise a SIMULATED ERROR halfway through the transaction (→ ROLLBACK)</label>
+            <label class="inline">Hold locks for <input type="number" id="holdMs" value="0" min="0" max="15000" step="500" class="tiny"> ms before COMMIT (to test concurrency with two tabs)</label>
           </fieldset>
-          <div class="actions"><button class="primary" type="submit" id="careSubmit">Registrar atención</button></div>
+          <div class="actions"><button class="primary" type="submit" id="careSubmit">Register care</button></div>
         </form>
       </div>
       <div class="card">
-        <h2>Resultado</h2>
-        <div id="careResult" class="result empty">Aún no se ejecuta ninguna operación.</div>
+        <h2>Result</h2>
+        <div id="careResult" class="result empty">No operation has been run yet.</div>
       </div>
     </div>
     <div class="card">
-      <div class="card-head"><h2>Recetas recientes</h2><button class="ghost small" id="refreshRx">Actualizar</button></div>
+      <div class="card-head"><h2>Recent prescriptions</h2><button class="ghost small" id="refreshRx">Refresh</button></div>
       <div class="table-wrap"><table id="rxTable"></table></div>
     </div>
   </section>
@@ -131,38 +148,38 @@
   <section id="tab-acid" class="tab">
     <div class="grid four">
       <div class="card demo">
-        <h3>Operación normal</h3>
-        <p>Crea una cita y la atiende con 2 medicamentos. Resultado esperado: <b>COMMIT</b>.</p>
-        <button class="primary" data-demo="normal">Ejecutar</button>
+        <h3>Normal operation</h3>
+        <p>Creates an appointment and attends it with 2 medicines. Expected result: <b>COMMIT</b>.</p>
+        <button class="primary" data-demo="normal">Run</button>
       </div>
       <div class="card demo">
-        <h3>Atomicidad</h3>
-        <p>Inserta receta, detalle y descuenta stock… y luego <b>falla</b>. Esperado: <b>ROLLBACK</b> sin datos parciales.</p>
-        <button class="primary" data-demo="atomicity">Ejecutar</button>
+        <h3>Atomicity</h3>
+        <p>Inserts the prescription and items, decrements stock… and then <b>fails</b>. Expected: <b>ROLLBACK</b> without partial data.</p>
+        <button class="primary" data-demo="atomicity">Run</button>
       </div>
       <div class="card demo">
-        <h3>Consistencia</h3>
-        <p>Intenta stock negativo, FK inválidas, cantidad 0, recetas duplicadas… Esperado: todo rechazado; invariantes intactas.</p>
-        <button class="primary" data-demo="consistency">Ejecutar</button>
+        <h3>Consistency</h3>
+        <p>Tries negative stock, invalid FKs, quantity 0, duplicate prescriptions… Expected: everything rejected; invariants intact.</p>
+        <button class="primary" data-demo="consistency">Run</button>
       </div>
       <div class="card demo">
-        <h3>Aislamiento</h3>
-        <p>Dos clientes concurrentes sobre el mismo recurso. Esperado: solo uno gana.</p>
+        <h3>Isolation</h3>
+        <p>Two concurrent clients on the same resource. Expected: only one wins.</p>
         <div class="btn-col">
-          <button class="primary" data-demo="isolation-same">Misma cita</button>
-          <button class="primary" data-demo="isolation-last">Última unidad de insulina</button>
+          <button class="primary" data-demo="isolation-same">Same appointment</button>
+          <button class="primary" data-demo="isolation-last">Last unit of insulin</button>
         </div>
       </div>
     </div>
     <div class="card">
-      <h3>Durabilidad</h3>
-      <p>Horas de arranque de la aplicación y de PostgreSQL junto a las recetas confirmadas: tras un reinicio de los contenedores, las horas cambian y los datos confirmados permanecen.</p>
+      <h3>Durability</h3>
+      <p>Start times of the application and PostgreSQL next to the committed prescriptions: after restarting the containers the times change and the committed data remains.</p>
       <div id="durability" class="kv"></div>
-      <button class="ghost small" id="refreshDurability">Consultar ahora</button>
+      <button class="ghost small" id="refreshDurability">Check now</button>
     </div>
     <div class="card">
-      <h2>Resultado de la demostración</h2>
-      <div id="acidResult" class="result empty">Elija una demostración.</div>
+      <h2>Demo result</h2>
+      <div id="acidResult" class="result empty">Choose a demo.</div>
     </div>
   </section>
 
@@ -173,27 +190,27 @@
         <h2>Circuit Breaker <small>farmared</small></h2>
         <div class="cb-state" id="cbState">—</div>
         <div class="kv" id="cbInfo"></div>
-        <div class="cb-diagram">CLOSED ──fallos──▶ OPEN ──espera──▶ HALF_OPEN ──éxito──▶ CLOSED<br>HALF_OPEN ──fallo──▶ OPEN</div>
+        <div class="cb-diagram">CLOSED ──failures──▶ OPEN ──wait──▶ HALF_OPEN ──success──▶ CLOSED<br>HALF_OPEN ──failure──▶ OPEN</div>
         <div class="actions wrap">
-          <button class="primary" id="cbCall">Enviar 1 solicitud</button>
-          <button class="primary" id="cbCall5">Enviar 5 solicitudes</button>
-          <button class="ghost" id="cbRetry">Reenviar recetas PENDIENTES</button>
+          <button class="primary" id="cbCall">Send 1 request</button>
+          <button class="primary" id="cbCall5">Send 5 requests</button>
+          <button class="ghost" id="cbRetry">Resend PENDING prescriptions</button>
         </div>
         <div id="cbCallResult"></div>
       </div>
       <div class="card">
-        <h2>Servicio externo FarmaRed <small>(simulado)</small></h2>
+        <h2>External service FarmaRed <small>(simulated)</small></h2>
         <div class="kv" id="extInfo"></div>
         <div class="actions wrap">
-          <button class="ok" data-mode="up">Servicio ARRIBA</button>
-          <button class="bad" data-mode="down">Servicio CAÍDO (503)</button>
-          <button class="warn" data-mode="slow">Servicio LENTO (timeout)</button>
+          <button class="ok" data-mode="up">Service UP</button>
+          <button class="bad" data-mode="down">Service DOWN (503)</button>
+          <button class="warn" data-mode="slow">Service SLOW (timeout)</button>
         </div>
-        <p class="hint">Modos del servicio simulado: <code>up</code> responde 201, <code>down</code> responde 503 y <code>slow</code> tarda 5 s (supera el timeout de 2 s de la aplicación).</p>
+        <p class="hint">Modes of the simulated service: <code>up</code> answers 201, <code>down</code> answers 503 and <code>slow</code> takes 5 s (longer than the application's 2 s timeout).</p>
         <h3>Adapter</h3>
         <pre class="code">App:      gateway.sendPrescription(rx)
                  │
-     FarmaRedPharmacyAdapter (traduce)
+     FarmaRedPharmacyAdapter (translates)
                  │
 FarmaRed: registrarOrdenDespacho(
             "RX-000012", "PAC-0003",
@@ -202,33 +219,88 @@ FarmaRed: registrarOrdenDespacho(
       </div>
     </div>
     <div class="card">
-      <h2>Historial del circuito</h2>
+      <h2>Circuit history</h2>
       <div class="table-wrap"><table id="cbHistory"></table></div>
     </div>
   </section>
 
-  <!-- ============ AUDITORÍA ============ -->
+  <!-- ============ AUDIT ============ -->
   <section id="tab-audit" class="tab">
     <div class="card">
-      <div class="card-head"><h2>Invariantes de consistencia</h2><button class="ghost small" id="checkInvariants">Verificar</button></div>
+      <div class="card-head"><h2>Consistency invariants</h2><button class="ghost small" id="checkInvariants">Check</button></div>
       <div id="invariants"></div>
     </div>
     <div class="grid two">
       <div class="card">
-        <div class="card-head"><h2>audit_log <small>(Proxy + AuditObserver)</small></h2><button class="ghost small" id="refreshAudit">Actualizar</button></div>
+        <div class="card-head"><h2>audit_log <small>(Proxy + AuditObserver)</small></h2><button class="ghost small" id="refreshAudit">Refresh</button></div>
         <div class="table-wrap"><table id="auditTable"></table></div>
       </div>
       <div class="card">
-        <h2>Observadores suscritos</h2>
+        <h2>Subscribed observers</h2>
         <ul id="observers" class="chips"></ul>
-        <h2>Email simulado <small>(NotificationObserver)</small></h2>
+        <h2>Simulated e-mail <small>(NotificationObserver)</small></h2>
         <div id="outbox" class="list"></div>
-        <h2>Registro de actividad <small>(ActivityLogObserver)</small></h2>
+        <h2>Activity log <small>(ActivityLogObserver)</small></h2>
         <div id="activity" class="list mono"></div>
       </div>
     </div>
   </section>
+
+  <!-- ============ SECURITY & TOKENS ============ -->
+  <section id="tab-security" class="tab">
+    <div class="grid two">
+      <div class="card">
+        <div class="card-head"><h2>Authenticated user <small>(server-side session)</small></h2><button class="ghost small" id="refreshMe">Refresh</button></div>
+        <div id="meInfo"></div>
+      </div>
+      <div class="card">
+        <h2>Identity provider evidence</h2>
+        <p class="hint">Google and Auth0 (OpenID Connect) return a signed <b>ID token</b> that the server validates against the provider JWKS. GitHub (plain OAuth 2.0) returns only an <b>access token</b>, used to call the GitHub REST API. Provider tokens are shown masked.</p>
+        <div id="providerEvidence"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>MediTrack access token <small>(local JWT, HS256)</small></h2>
+        <div class="actions"><button class="primary small" id="newToken">Issue a new token</button><button class="ghost small" id="copyToken">Copy</button></div></div>
+      <div id="tokenView"></div>
+    </div>
+
+    <div class="card" id="auth0Card">
+      <div class="card-head"><h2>Auth0 access token <small>(RS256, audience = MediTrack API)</small></h2>
+        <div class="actions"><button class="primary small" id="loadAuth0Token">Load token</button><button class="ghost small" id="copyAuth0Token">Copy</button><button class="ghost small" id="useAuth0Token">Call GET /api/profile with it</button></div></div>
+      <div id="auth0TokenView" class="hint">Available after signing in with Auth0.</div>
+    </div>
+
+    <div class="card">
+      <h2>JWT inspector <small>decode ≠ verify</small></h2>
+      <p class="hint">Paste any JWT (yours, a modified one, an Auth0 token…). The server decodes it and then runs the real verification: signature, algorithm, <code>iss</code>, <code>aud</code>, <code>exp</code> and revocation.</p>
+      <textarea id="inspectInput" class="mono token-input" rows="4" placeholder="eyJhbGciOi…"></textarea>
+      <div class="actions"><button class="primary small" id="inspectBtn">Inspect &amp; verify</button><button class="ghost small" id="tamperBtn">Load my token with a modified payload</button></div>
+      <div id="inspectResult"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Security tests <small>(executed from the browser against the backend)</small></h2>
+        <div class="actions wrap">
+          <button class="primary small" data-sec="none">1 · No token</button>
+          <button class="primary small" data-sec="valid">2 · Valid token</button>
+          <button class="primary small" data-sec="invalid">3 · Invalid token</button>
+          <button class="primary small" data-sec="expired">4 · Expired token</button>
+          <button class="primary small" data-sec="forbidden">5 · Insufficient permissions</button>
+          <button class="bad small" data-sec="logout">6 · Logout, then retry</button>
+        </div></div>
+      <div class="table-wrap"><table id="secResults"><tr><th>Scenario</th><th>Request</th><th>Status</th><th>Response</th><th>WWW-Authenticate</th></tr></table></div>
+      <p class="hint"><b>200</b> OK: authenticated and authorized · <b>401</b> Unauthorized: missing, invalid, expired or revoked credentials · <b>403</b> Forbidden: valid identity without the required permission.</p>
+    </div>
+
+    <div class="card" id="usersCard">
+      <div class="card-head"><h2>Federated users and roles <small>(requires manage:users)</small></h2><button class="ghost small" id="refreshUsers">Refresh</button></div>
+      <div class="table-wrap"><table id="usersTable"></table></div>
+    </div>
+  </section>
 </main>
+</div>
 
 <div id="toast" class="toast"></div>
 <script src="app.js"></script>

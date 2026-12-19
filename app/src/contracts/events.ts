@@ -1,4 +1,4 @@
-// Contratos del patrón Observer.
+// Contracts of the Observer pattern.
 
 export interface DomainEvent<T = unknown> {
   type: string;
@@ -12,19 +12,19 @@ export interface ObserverReaction {
   message: string;
 }
 
-/** Observador: reacciona a los eventos que le interesan. */
+/** Observer: reacts to the events it is interested in. */
 export interface EventObserver {
   readonly name: string;
   interestedIn(eventType: string): boolean;
   update(event: DomainEvent): Promise<string>;
 }
 
-/** Lo que necesita quien emite eventos (ISP: no necesita poder suscribir). */
+/** What an event emitter needs (ISP: it does not need to subscribe). */
 export interface EventPublisher {
   publish(event: DomainEvent): Promise<ObserverReaction[]>;
 }
 
-/** Lo que necesita quien registra observadores (composición de la app). */
+/** What the code that registers observers needs (application composition). */
 export interface EventSubscriptions {
   subscribe(observer: EventObserver): void;
   observers(): string[];

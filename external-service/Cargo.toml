@@ -3,7 +3,7 @@ name = "farmared"
 version = "1.0.0"
 edition = "2024"
 rust-version = "1.90"
-description = "Servicio externo simulado FarmaRed (despacho de recetas) para demostrar Adapter y Circuit Breaker"
+description = "Simulated external service FarmaRed (prescription dispatch) used to demonstrate Adapter and Circuit Breaker"
 publish = false
 
 [dependencies]

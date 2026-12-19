@@ -4,7 +4,7 @@ export type CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
 
 export interface CircuitEvent {
   at: string;
-  kind: 'TRANSICION' | 'PRUEBA' | 'EXITO' | 'FALLO' | 'RECHAZADA';
+  kind: 'TRANSITION' | 'TRIAL' | 'SUCCESS' | 'FAILURE' | 'REJECTED';
   state: CircuitState;
   message: string;
 }
@@ -26,16 +26,16 @@ export interface CircuitStateProvider {
 }
 
 /**
- * PATRÓN CIRCUIT BREAKER.
+ * CIRCUIT BREAKER PATTERN.
  *
- *  CLOSED ──(N fallos consecutivos)──▶ OPEN ──(openTimeoutMs)──▶ HALF_OPEN
+ *  CLOSED ──(N consecutive failures)─▶ OPEN ──(openTimeoutMs)──▶ HALF_OPEN
  *     ▲                                   ▲                          │
- *     └────────(llamada de prueba OK)─────┼──────────────────────────┤
- *                                         └──(llamada de prueba falla)┘
+ *     └────────(trial call OK)─────────────┼──────────────────────────┤
+ *                                         └──(trial call fails)──────┘
  *
- *  - CLOSED: las llamadas pasan; se cuentan los fallos consecutivos.
- *  - OPEN: las llamadas se rechazan de inmediato SIN contactar al servicio.
- *  - HALF_OPEN: se permite UNA llamada de prueba.
+ *  - CLOSED: calls go through; consecutive failures are counted.
+ *  - OPEN: calls are rejected immediately WITHOUT contacting the service.
+ *  - HALF_OPEN: ONE trial call is allowed.
  */
 export class CircuitBreaker implements CircuitStateProvider {
   private state: CircuitState = 'CLOSED';
@@ -56,17 +56,17 @@ export class CircuitBreaker implements CircuitStateProvider {
     if (this.state === 'OPEN') {
       this.totals.rejected++;
       const retryIn = Math.max(0, (this.openedAt ?? 0) + this.openTimeoutMs - Date.now());
-      this.record('RECHAZADA', `Llamada bloqueada: circuito OPEN (prueba en ${Math.ceil(retryIn / 1000)} s)`);
+      this.record('REJECTED', `Call blocked: circuit OPEN (trial in ${Math.ceil(retryIn / 1000)} s)`);
       throw new CircuitOpenError(this.name, retryIn);
     }
     if (this.state === 'HALF_OPEN') {
       if (this.trialInFlight) {
         this.totals.rejected++;
-        this.record('RECHAZADA', 'Llamada bloqueada: ya hay una llamada de prueba en curso (HALF_OPEN)');
+        this.record('REJECTED', 'Call blocked: a trial call is already in progress (HALF_OPEN)');
         throw new CircuitOpenError(this.name, 0);
       }
       this.trialInFlight = true;
-      this.record('PRUEBA', 'HALF_OPEN: enviando llamada de prueba al servicio externo');
+      this.record('TRIAL', 'HALF_OPEN: sending a trial call to the external service');
     }
 
     try {
@@ -98,34 +98,34 @@ export class CircuitBreaker implements CircuitStateProvider {
     if (this.state === 'HALF_OPEN') {
       this.trialInFlight = false;
       this.consecutiveFailures = 0;
-      this.transition('CLOSED', 'Llamada de prueba exitosa → el servicio se recuperó');
+      this.transition('CLOSED', 'Trial call succeeded → the service recovered');
       return;
     }
     if (this.consecutiveFailures > 0) this.consecutiveFailures = 0;
-    this.record('EXITO', 'Llamada exitosa');
+    this.record('SUCCESS', 'Call succeeded');
   }
 
   private onFailure(err: Error): void {
     this.totals.failure++;
     if (this.state === 'HALF_OPEN') {
       this.trialInFlight = false;
-      this.record('FALLO', `Llamada de prueba falló: ${err.message}`);
-      this.open('La llamada de prueba falló → el servicio sigue caído');
+      this.record('FAILURE', `Trial call failed: ${err.message}`);
+      this.open('The trial call failed → the service is still down');
       return;
     }
     this.consecutiveFailures++;
-    this.record('FALLO', `Fallo ${this.consecutiveFailures}/${this.failureThreshold}: ${err.message}`);
+    this.record('FAILURE', `Failure ${this.consecutiveFailures}/${this.failureThreshold}: ${err.message}`);
     if (this.consecutiveFailures >= this.failureThreshold) {
-      this.open(`Se alcanzó el umbral de ${this.failureThreshold} fallos consecutivos`);
+      this.open(`Threshold of ${this.failureThreshold} consecutive failures reached`);
     }
   }
 
   private open(reason: string): void {
     this.openedAt = Date.now();
-    this.transition('OPEN', `${reason}. Se suspenden las llamadas por ${this.openTimeoutMs / 1000} s`);
+    this.transition('OPEN', `${reason}. Calls are suspended for ${this.openTimeoutMs / 1000} s`);
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
-      this.transition('HALF_OPEN', 'Tiempo de espera cumplido: la próxima llamada será de prueba');
+      this.transition('HALF_OPEN', 'Waiting time elapsed: the next call will be a trial');
     }, this.openTimeoutMs);
     this.timer.unref();
   }
@@ -134,7 +134,7 @@ export class CircuitBreaker implements CircuitStateProvider {
     const from = this.state;
     this.state = to;
     if (to === 'CLOSED') this.openedAt = null;
-    this.record('TRANSICION', `${from} → ${to}: ${message}`);
+    this.record('TRANSITION', `${from} → ${to}: ${message}`);
   }
 
   private record(kind: CircuitEvent['kind'], message: string): void {

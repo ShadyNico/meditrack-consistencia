@@ -3,7 +3,9 @@ import type { CareOperations } from '../contracts/care';
 import type { Queryable } from '../contracts/database';
 import type { EventSubscriptions } from '../contracts/events';
 import type { AuditReader, UserDirectory } from '../contracts/repositories';
-import { ValidationError } from '../domain/errors';
+import { NotFoundError, ValidationError } from '../domain/errors';
+import { APP_ROLES, isAppRole } from '../auth/permissions';
+import type { PgFederatedUserRepository } from '../repositories/PgFederatedUserRepository';
 import type { ActivityLogObserver } from '../events/observers/ActivityLogObserver';
 import type { CircuitStateProvider } from '../integration/CircuitBreaker';
 import type { ExternalMode, FarmaRedAdminClient } from '../integration/farmared/FarmaRedAdminClient';
@@ -16,7 +18,7 @@ import type { PatientService } from '../services/PatientService';
 import type { PharmacyDispatchService } from '../services/PharmacyDispatchService';
 import { CareCommandValidator, parseId } from '../services/validation';
 
-// Los controladores solo traducen HTTP ⇄ servicios (responsabilidad única).
+// Controllers only translate HTTP ⇄ services (single responsibility).
 
 export function patientRoutes(service: PatientService): Router {
   const r = Router();
@@ -80,14 +82,16 @@ export function catalogRoutes(catalog: CatalogService, users: UserDirectory): Ro
 }
 
 /**
- * CLIENTE del patrón Proxy: recibe un CareOperations (en la composición se
- * le inyecta el Proxy) y no sabe si habla con el Proxy o con el servicio real.
+ * CLIENT of the Proxy pattern: it receives a CareOperations (the composition root
+ * injects the Proxy) and does not know whether it is the Proxy or the real service.
  */
 export function careRoutes(care: CareOperations, validator: CareCommandValidator): Router {
   const r = Router();
   r.post('/', async (req, res) => {
     const cmd = validator.parse(req.body ?? {});
-    const result = await care.registerCare(cmd, { username: req.header('X-User') ?? null, channel: 'web' });
+    // The identity comes from the verified bearer token (req.principal), never from a client-controlled header.
+    const p = req.principal!;
+    const result = await care.registerCare(cmd, { username: p.username, channel: `api:${p.tokenSource}`, principal: p });
     res.status(201).json(result);
   });
   return r;
@@ -140,20 +144,14 @@ export function integrationRoutes(
   });
   r.post('/external/mode', async (req, res) => {
     const mode = req.body?.mode as ExternalMode;
-    if (!['up', 'down', 'slow'].includes(mode)) throw new ValidationError('mode debe ser up, down o slow');
+    if (!['up', 'down', 'slow'].includes(mode)) throw new ValidationError('mode must be up, down or slow');
     res.json(await admin.setMode(mode));
   });
   return r;
 }
 
-export function monitoringRoutes(deps: {
-  db: Queryable;
-  bootedAt: Date;
-  audit: AuditReader;
-  email: SimulatedEmailChannel;
-  activity: ActivityLogObserver;
-  subscriptions: EventSubscriptions;
-}): Router {
+/** Public liveness endpoint (used by the durability demo); it exposes no personal data. */
+export function healthRoutes(deps: { db: Queryable; bootedAt: Date }): Router {
   const r = Router();
   r.get('/health', async (_req, res) => {
     const { rows } = await deps.db.query(
@@ -161,6 +159,53 @@ export function monitoringRoutes(deps: {
     );
     res.json({ status: 'ok', appStartedAt: deps.bootedAt.toISOString(), ...rows[0] });
   });
+  return r;
+}
+
+/** GET /api/profile: any authenticated caller (no specific permission) sees who the API thinks they are. */
+export function profileRoutes(): Router {
+  const r = Router();
+  r.get('/', (req, res) => {
+    const p = req.principal!;
+    res.json({
+      sub: p.sub,
+      username: p.username,
+      name: p.name,
+      email: p.email,
+      role: p.role,
+      permissions: p.permissions,
+      tokenSource: p.tokenSource,
+      provider: p.provider,
+      token: { iss: p.claims.iss, aud: p.claims.aud, iat: p.claims.iat, exp: p.claims.exp, jti: p.claims.jti ?? null },
+    });
+  });
+  return r;
+}
+
+/** /api/admin/users: role management of federated users (requires manage:users, i.e. ADMIN). */
+export function adminRoutes(federated: PgFederatedUserRepository): Router {
+  const r = Router();
+  r.get('/users', async (_req, res) => {
+    res.json(await federated.findAll());
+  });
+  r.patch('/users/:userKey/role', async (req, res) => {
+    const role = req.body?.role;
+    if (!isAppRole(role)) throw new ValidationError(`role must be one of ${APP_ROLES.join(', ')}`);
+    const updated = await federated.setRole(String(req.params.userKey), role);
+    if (!updated) throw new NotFoundError('Federated user not found');
+    // Tokens already issued keep the old role until they expire (short TTL); the next /auth/token uses the new one after re-login.
+    res.json(updated);
+  });
+  return r;
+}
+
+export function monitoringRoutes(deps: {
+  audit: AuditReader;
+  email: SimulatedEmailChannel;
+  activity: ActivityLogObserver;
+  subscriptions: EventSubscriptions;
+}): Router {
+  const r = Router();
   r.get('/audit', async (req, res) => {
     res.json(await deps.audit.latest(Math.min(Number(req.query.limit ?? 50) || 50, 200)));
   });

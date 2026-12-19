@@ -2,7 +2,7 @@ import { ExternalServiceError } from '../../domain/errors';
 
 export type ExternalMode = 'up' | 'down' | 'slow';
 
-/** Cliente del panel de administración del servicio simulado (solo para las demos). */
+/** Client of the simulated service's admin panel (demos only). */
 export class FarmaRedAdminClient {
   constructor(private readonly baseUrl: string) {}
 
@@ -25,7 +25,7 @@ export class FarmaRedAdminClient {
       });
       return (await res.json()) as { mode: ExternalMode };
     } catch (err) {
-      throw new ExternalServiceError(`No se pudo cambiar el modo del servicio externo: ${(err as Error).message}`);
+      throw new ExternalServiceError(`Could not change the external service mode: ${(err as Error).message}`);
     }
   }
 }
